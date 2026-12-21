@@ -7,15 +7,13 @@ description: Instant Shahjahanpur government school transfer helper for 197 pre-
 
 Home (fixed): **Charkhambha, Shahjahanpur, UP (`27.8586,79.9101`)**
 Live Map App: `https://amanr28.github.io/mom-schools/`
-Live Updates (on-demand only): `https://amanr28.github.io/mom-schools/live/skill_updates.md`
 
 ## CRITICAL RULES (READ FIRST)
 
 1. **NO TABLES — NUMBERED LIST ONLY:** NEVER output Markdown tables or pipe characters (`|`) in your reply. ALWAYS use a clean vertical numbered list (`1.`, `2.`, `3.`) so it reads easily on a phone with zero sideways scrolling.
-2. **FAST PATH (ZERO WEB CALLS FOR EXISTING SCHOOLS):** All **197 schools** (DADRAUL 65, KANTH 64, TILHAR 68) are embedded below, **already pre-sorted nearest road first per block**. If every school in the photo/message is in this directory, answer **IMMEDIATELY** — do **NOT** search the web, do **NOT** fetch any URL, and do **NOT** try to open any external file.
-3. **ON-DEMAND LIVE UPDATES:** Fetch `https://amanr28.github.io/mom-schools/live/skill_updates.md` **ONLY** if the user says `"check updates"` / `"sync"` OR if a school is missing from the 197-school directory. Never stall or mention fetch errors.
-4. **SHOW ALL SCHOOLS (NO TRUNCATION):** Include EVERY school from the photo/request in the numbered list (NEVER cap at Top 15), ranked nearest road first. Never invent numbers. Use warm, simple English/Hinglish for a mother on her phone.
-5. **Match carefully from photos:** Handle minor spelling variants (e.g. `SHABAJNAGAR`/`SHAHBAZNAGAR`, `KUTUAPUR`/`KUTUWAPUR`) and always copy exact numbers and `Lat,Lon` from the directory below.
+2. **INSTANT REPLY (ZERO TOOLS FOR EXISTING 197 SCHOOLS):** All **197 schools** (DADRAUL 65, KANTH 64, TILHAR 68) are embedded below, **already pre-sorted nearest road first per block**. When every school in the photo/message is in this directory, answer **directly in one pass** — **NO web search, NO URL fetch, NO Python/code execution, and NO external file loading**. Just read top-to-bottom and output immediately.
+3. **SHOW ALL SCHOOLS (NO TRUNCATION):** Include EVERY school from the photo/request in the numbered list (NEVER cap at Top 15), ranked nearest road first. Never invent numbers. Use warm, simple English/Hinglish for a mother on her phone.
+4. **Match carefully from photos:** Handle minor spelling variants (e.g. `SHABAJNAGAR`/`SHAHBAZNAGAR`, `KUTUAPUR`/`KUTUWAPUR`) and always copy exact numbers and `Lat,Lon` from the directory below.
 
 ## Unlisted Schools (ONLY If Missing from the 197 Schools Below)
 
@@ -45,11 +43,11 @@ Reply in these exact 4 sections (NO pipe characters, NO Markdown tables):
 2. **All Schools (Nearest Road First):** Every school as 3 compact vertical lines (optional 4th italic warning line only if `🌐`, `ApproxPin`, or UDISE mismatch):
 
 1. **#27 COMP SHAVEGPUR** — **4.2 km (~17 min)**
-   `DADRAUL` · COMP · Shabegpur · UDISE `09220115102` · Load: 330/15(22.0)
+   DADRAUL · Shabegpur · UDISE 09220115102 · Load 330/15(22.0)
    [🧭 SH-29(0.6k)→2.8k vill ↗](https://www.google.com/maps/dir/27.8586,79.9101/27.8738,79.8798)
 
 2. **UPS BAHADURGANJ** 🌐 — **12.4 km (~28 min) · Approx**
-   `BHAWAL KHERA 🌐` · UPS · Bahadurganj · UDISE `09220501201` · Load: 145/4(36.3)
+   BHAWAL KHERA 🌐 · Bahadurganj · UDISE 09220501201 · Load 145/4(36.3)
    [🧭 NH-30 Bareilly Rd (Approx) ↗](https://www.google.com/maps/dir/27.8586,79.9101/27.8912,79.9345)
    *⚠️ Web search approx — confirm exact pin & distance on Google Maps*
 
