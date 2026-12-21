@@ -1,0 +1,5 @@
+data/.geocode_http_cache.json
+__pycache__/
+*.pyc
+.playwright-mcp/
+.DS_Store
