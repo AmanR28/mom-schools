@@ -31,12 +31,12 @@ Because `index.html` is a **100% self-contained single file** (all 197 schools +
 2. **One-Time Setup — 1-Click ZIP Upload (Self-Contained + Live Auto-Sync):**
    - Open **[gemini.google.com](https://gemini.google.com)** → click **`... More`** or **Settings (`⚙`)** at the bottom-left → **Customize → Skills**.
    - Click **Add skill → Upload** (or **Upload skill**).
-   - Select **`gemini_setup/mom-school-transfer-helper.zip`** (all **197 schools + `Lat`/`Lon` are embedded directly inside `SKILL.md`**; `references/schools_knowledge_for_gemini.csv` is also bundled). You can also upload `gemini_setup/mom-school-transfer-helper/SKILL.md` standalone.
+   - Select **`gemini_setup/mom-school-transfer-helper.zip`** (single-file **`SKILL.md`** with all **197 schools pre-sorted nearest road first per block** in compact semicolon format — zero external CSV calls, much faster replies). You can also upload `gemini_setup/mom-school-transfer-helper/SKILL.md` standalone.
    - Review the parsed name (`mom-school-transfer-helper`) and description, then click **Create / Save**.
    - *Built-in capabilities:*
-     - **Live Auto-Sync (Zero Re-Uploads During Meeting):** Silently checks `https://amanr28.github.io/mom-schools/live/skill_updates.md` before answering. To push an urgent fix or extra school during counseling from your phone, just edit **`https://github.com/AmanR28/mom-schools/edit/main/live/skill_updates.md`** and commit — live in ~30–60 seconds!
+     - **Fast Path (Zero Web Calls for Existing Schools):** Existing 197-school lookups answer instantly from embedded pre-sorted data with zero web search or URL fetch delay. Live patch **`https://amanr28.github.io/mom-schools/live/skill_updates.md`** is checked on demand (`"check updates"` / `"sync"`) or when an unlisted school triggers web search.
      - **Web-Searched Out-of-List Schools (`&add=`):** Gemini actively searches the web for unlisted schools and passes them straight to the live website via `&add=NAME~UDISE~BLOCK~CAT~VILLAGE~KM~MIN~ROUTE~LOAD~LAT,LNG` so they appear right in the same list, map (with live OSRM road line when reachable), route hero card, export, and print sheet.
-     - **Phone-Friendly Numbered List (No Wide Tables):** Photo comparisons output a vertical show-all numbered list (3 compact lines per school, zero sideways scrolling on phones) with one-tap clickable Google Maps route links.
+     - **Phone-Friendly Numbered List (No Wide Tables, Zero `|` Pipes):** Photo comparisons output a vertical show-all numbered list (3 compact lines per school, zero sideways scrolling on phones) with short one-tap Google Maps route links.
      - **Safe Links:** Capped at 15 `?udise=` codes and 10 `&add=` entries; whole-block photos use short `?block=KANTH&sort=road` links.
 3. **Manual Paste Fallback (if Upload isn't shown):**
    - Click **Create skill** (manual setup).
