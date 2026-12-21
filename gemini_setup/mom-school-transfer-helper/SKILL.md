@@ -108,7 +108,7 @@ Whenever the user uploads a photo of a school list or asks to compare multiple s
      - `Road km / Time`: `**<RoadKm> km** · ~<Min> min` (for web-found add `Approx`, or `Check Maps` if distance unknown).
      - `Main Road Route`: **Single-line clickable Google Maps Directions link** from Charkhambha using `destination=<Lat>,<Lon>` from the table (or `+`-encoded `SCHOOL+VILLAGE+Shahjahanpur+UP` if no coordinates exist). Keep link on ONE unbroken line!
      - `Load (PTR)`: `<Stu>/<Tch> (<PTR>)` (or `—` if unknown).
-   - For very long whole-block sheets (> 20 schools), show the **Top 15 nearest** in the table and note the total count + link to view all on the live site.
+   - **ALWAYS list ALL schools** from the photo/sheet (or matching request) in the table — **NEVER truncate or limit to Top 15** (keep each cell concise so all rows fit cleanly; only the live site URL uses the short `?block=...` link for whole-block sheets so Chrome never breaks it).
 3. **Open on Live Map & Route:** ONE clean single-line clickable Markdown link combining `?udise=...` (or `?block=...`) and any `&add=...` web-found schools + `&sort=road`, followed by 1 short line ("Tap this link to open these exact schools on the map with routes from Charkhambha").
 4. **Warnings & Safety Notes:** Concise bullets covering:
    - Wall / Girls Toilet / Drinking Water highlights for the top picks.

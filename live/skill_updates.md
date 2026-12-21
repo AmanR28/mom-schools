@@ -1,6 +1,6 @@
 # Live Skill Updates — Mom's Shahjahanpur School Transfer Helper
 
-Status: NO ACTIVE OVERRIDES
+Status: ACTIVE UPDATES
 Last Updated: 2026-12-22
 
 > This file is served live at `https://amanr28.github.io/mom-schools/live/skill_updates.md`.
@@ -9,7 +9,8 @@ Last Updated: 2026-12-22
 
 ## Active Rule Overrides
 
-None — follow the embedded rules and formatting in `SKILL.md`.
+- **SHOW ALL SCHOOLS IN TABLE (NO TRUNCATION):** ALWAYS list **ALL** schools visible in the uploaded photo/sheet (or matching the request) in the 8-column Markdown comparison table, sorted nearest road first. **NEVER truncate or cap the table at Top 15** — keep each cell concise so every single school fits cleanly.
+- **Short Live Site URLs Only:** Only the **live website link** still uses short links (`?block=KANTH&sort=road` for whole-block sheets, max 15 `?udise=` codes, max 10 `&add=` entries) so Chrome never breaks long URLs — the **chat comparison table itself must still include every single school**.
 
 ## Urgent Extra Schools / Corrections
 

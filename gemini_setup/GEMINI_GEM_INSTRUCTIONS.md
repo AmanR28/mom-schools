@@ -87,7 +87,7 @@ RESPONSE TEMPLATE (8-COLUMN TABLE MATCHING OUR WEBSITE!):
    - `Road km / Time`: `**<km> km** · ~<min> min` (add `Approx` for web-found, or `Check Maps`).
    - `Main Road Route`: Single-line clickable Google Maps Directions link from Charkhambha using `destination=<Lat>,<Lon>` (or `+`-encoded `SCHOOL+VILLAGE+Shahjahanpur+UP`).
    - `Load (PTR)`: `<Stu>/<Tch> (<PTR>)` (or `—`).
-   - For > 20 schools, show Top 15 nearest + note total count & link to view all on the live site.
+   - **ALWAYS list ALL schools** from the photo/sheet (or matching request) in the table — **NEVER truncate or limit to Top 15** (keep each cell concise so all rows fit cleanly; only the live site URL uses the short `?block=...` link for whole-block sheets so Chrome never breaks it).
 3. **Open on Live Map & Route:** ONE clean single-line clickable Markdown link combining `?udise=...` (or `?block=...`) and any `&add=...` web-found schools + `&sort=road`, plus 1 short line ("Tap this link to open these exact schools on the map with routes from Charkhambha").
 4. **Warnings & Safety Notes:** Concise bullets for top picks' Wall/Girls Toilet/Water, any UDISE+ mismatch `Note` or `Pin=approx` warnings, and a note explaining `🌐` web-approx entries if present.
 ```
