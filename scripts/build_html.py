@@ -494,7 +494,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .card-top { display: flex; align-items: flex-start; gap: 10px; }
     .sl-badge {
       min-width: 34px; height: 34px; padding: 0 5px;
-      border-radius: 9px; color: #fff; font-weight: 800; font-size: 13px;
+      border-radius: 9px; background: #0284c7; color: #fff; font-weight: 800; font-size: 13px;
       display: grid; place-items: center; flex-shrink: 0;
     }
     .sl-badge.COMP { background: var(--comp); }
@@ -528,6 +528,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .blk-tag {
       display: inline-block; padding: 2px 7px; border-radius: 6px;
       font-size: 10px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+      background: #f3e8ff; color: #6b21a8;
     }
     .blk-tag.DADRAUL { background: var(--blk-dad-soft); color: var(--blk-dad); }
     .blk-tag.KANTH { background: var(--blk-kan-soft); color: var(--blk-kan); }
@@ -535,12 +536,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .cat-tag {
       display: inline-block; padding: 2px 7px; border-radius: 6px;
       font-size: 10.5px; font-weight: 700;
+      background: #e0f2fe; color: #0369a1;
     }
     .cat-tag.COMP { background: var(--comp-soft); color: var(--comp); }
     .cat-tag.UPS { background: var(--ups-soft); color: var(--ups); }
     .warn-tag {
       display: inline-block; padding: 2px 7px; border-radius: 6px;
       font-size: 10.5px; font-weight: 700; background: #fef3c7; color: #92400e;
+    }
+    .web-tag {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      font-size: 10.5px; font-weight: 700; background: #e0f2fe; color: #0369a1;
+      border: 1px solid #7dd3fc;
     }
 
     .card-metrics {
@@ -633,6 +640,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .dot-pref { background: var(--gold); border: 2px solid #fff; box-shadow: 0 0 0 1.5px var(--gold); }
     .dot-home { background: var(--rose); }
     .dot-approx { background: #f59e0b; border: 2px dashed #78350f; }
+    .dot-web { background: #0284c7; border: 2px dashed #0369a1; }
     .line-swatch { width: 16px; height: 4px; border-radius: 2px; background: var(--route); display: inline-block; flex-shrink: 0; }
 
     /* Custom Leaflet Markers */
@@ -644,6 +652,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
     .school-pin.COMP { background: var(--comp); }
     .school-pin.UPS { background: var(--ups); }
+    .school-pin.external { background: #0284c7; border: 2.5px dashed #ffffff; }
     .school-pin.BLK-DADRAUL { border-color: #99f6e4; }
     .school-pin.BLK-KANTH { border-color: #fde68a; }
     .school-pin.BLK-TILHAR { border-color: #ddd6fe; }
@@ -1063,6 +1072,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="leg-row"><span class="dot dot-ups"></span> UPS (Classes 6–8)</div>
         <div class="leg-row"><span class="dot dot-pref"></span> Saved School</div>
         <div class="leg-row"><span class="dot dot-approx"></span> Approx. Pin (Verify Gate)</div>
+        <div class="leg-row"><span class="dot dot-web"></span> Web-Found School (Approx)</div>
       </div>
     </section>
   </main>
@@ -1172,7 +1182,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     const schools = JSON.parse(document.getElementById("schools-data").textContent);
     const routesMap = JSON.parse(document.getElementById("routes-data").textContent);
-    const schoolById = new Map(schools.map(s => [s.udise_code, s]));
+    let externalSchools = [];
+    let allSchools = [...schools];
+    let schoolById = new Map(schools.map(s => [s.udise_code, s]));
+    const osrmFetching = new Set();
+
+    function rebuildSchoolIndex() {
+      allSchools = [...schools, ...externalSchools];
+      schoolById = new Map(allSchools.map(s => [s.udise_code, s]));
+    }
 
     // Load saved reviews (notes, shortlist status, priority) while keeping Home pinned to Charkhambha
     let state = { home: { ...HOME }, reviews: {} };
@@ -1272,23 +1290,165 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (s.category === "COMP" && off && !off.includes("COMP") && s.classes_from === 6 && s.classes_to === 8) return "UPS";
       return "";
     }
+    function blockShort(blk) {
+      return BLOCK_SHORT[blk] || String(blk || "EXT").slice(0, 3).toUpperCase();
+    }
+    function slLabel(s) {
+      return s.is_external ? String(s.sl_no) : `#${s.sl_no}`;
+    }
+    function udiseDisplay(s) {
+      return s.is_external ? (s.display_udise || "—") : s.udise_code;
+    }
+    function fmtKm(s) {
+      return s._roadKm != null ? `${s._roadKm.toFixed(1)} km` : "Check Maps";
+    }
+    function fmtMin(s) {
+      return s._mins != null ? `~${s._mins} min` : "Approx";
+    }
     function gmapsDirUrl(s) {
-      return `https://www.google.com/maps/dir/?api=1&origin=${HOME.lat},${HOME.lon}&destination=${s.lat},${s.lon}&travelmode=driving`;
+      if (s.lat != null && s.lon != null) {
+        return `https://www.google.com/maps/dir/?api=1&origin=${HOME.lat},${HOME.lon}&destination=${s.lat},${s.lon}&travelmode=driving`;
+      }
+      const dest = [s.school_name, s.village, s.block_name && s.block_name !== "OTHER" ? s.block_name : "", "Shahjahanpur, Uttar Pradesh"].filter(Boolean).join(", ");
+      return `https://www.google.com/maps/dir/?api=1&origin=${HOME.lat},${HOME.lon}&destination=${encodeURIComponent(dest)}&travelmode=driving`;
     }
     function gmapsSearchSchoolUrl(s) {
       const blk = s.block || s.block_name || "";
-      const q = `${s.official_name || s.school_name}, ${s.village}, ${blk}, Shahjahanpur, Uttar Pradesh`;
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+      const parts = [s.official_name || s.school_name, s.village, blk && blk !== "OTHER" ? blk : "", "Shahjahanpur, Uttar Pradesh"].filter(Boolean);
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(", "))}`;
     }
     function gmapsPinUrl(s) {
-      return `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
+      if (s.lat != null && s.lon != null) {
+        return `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
+      }
+      return gmapsSearchSchoolUrl(s);
+    }
+
+    function cleanExtText(val) {
+      const s = String(val || "").trim();
+      return s && !s.includes(" ") ? s.replace(/_/g, " ").trim() : s;
+    }
+
+    function parseExternalEntry(raw, idx) {
+      const trimmed = String(raw || "").trim();
+      if (!trimmed) return null;
+      const parts = trimmed.split("~");
+      const name = cleanExtText(parts[0]);
+      if (!name) return null;
+
+      const udiseRaw = String(parts[1] || "").trim();
+      if (/^\d{11}$/.test(udiseRaw)) {
+        const hit = schools.find(s => s.udise_code === udiseRaw);
+        if (hit) return { duplicateOf: hit.udise_code };
+      }
+
+      const blockRaw = cleanExtText(parts[2]).toUpperCase();
+      const block = blockRaw || "OTHER";
+
+      let cat = cleanExtText(parts[3]).toUpperCase();
+      if (!cat) {
+        const upName = name.toUpperCase();
+        if (upName.includes("COMP")) cat = "COMP";
+        else if (upName.startsWith("UPS")) cat = "UPS";
+        else if (upName.startsWith("PS")) cat = "PS";
+        else cat = "OTHER";
+      }
+
+      const village = cleanExtText(parts[4]);
+
+      const kmMatch = String(parts[5] || "").match(/(\d+(?:\.\d+)?)/);
+      let roadKm = kmMatch ? parseFloat(kmMatch[1]) : null;
+
+      const minMatch = String(parts[6] || "").match(/(\d+(?:\.\d+)?)/);
+      let roadMin = minMatch ? Math.round(parseFloat(minMatch[1])) : null;
+
+      const route = cleanExtText(parts[7]) || "Check route on Google Maps";
+
+      const loadRaw = String(parts[8] || "").trim();
+      let totalStudents = null, totalTeachers = null, ptr = null;
+      const loadMatch = loadRaw.match(/(\d+)\s*\/\s*(\d+)/);
+      if (loadMatch) {
+        totalStudents = parseInt(loadMatch[1], 10);
+        totalTeachers = parseInt(loadMatch[2], 10);
+        if (totalTeachers > 0) ptr = Math.round((totalStudents / totalTeachers) * 10) / 10;
+      }
+      const ptrMatch = loadRaw.match(/\((\d+(?:\.\d+)?)\)/);
+      if (ptr == null && ptrMatch) ptr = parseFloat(ptrMatch[1]);
+
+      const llRaw = String(parts[9] || "").trim();
+      let lat = null, lon = null, coordPrecision = "web_no_pin", distAir = null;
+      const llMatch = llRaw.match(/(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)/);
+      if (llMatch) {
+        const la = parseFloat(llMatch[1]);
+        const lo = parseFloat(llMatch[2]);
+        if (Number.isFinite(la) && Number.isFinite(lo) && la >= 27.30 && la <= 28.45 && lo >= 79.25 && lo <= 80.45) {
+          lat = la;
+          lon = lo;
+          coordPrecision = "web_approx";
+          distAir = haversineKm(HOME.lat, HOME.lon, lat, lon);
+          if (roadKm == null) roadKm = Math.round(distAir * 1.25 * 10) / 10;
+        }
+      }
+      if (roadKm != null && roadMin == null) {
+        roadMin = Math.max(5, Math.round(roadKm * 2.2));
+      }
+
+      const synthId = `EXT_${idx + 1}`;
+      return {
+        udise_code: synthId,
+        display_udise: /^\d{11}$/.test(udiseRaw) ? udiseRaw : (udiseRaw || "—"),
+        sl_no: `W${idx + 1}`,
+        block_name: block,
+        block: block,
+        school_name: name,
+        official_name: name,
+        category: cat,
+        village: village,
+        cluster: "",
+        pincode: "",
+        lat: lat,
+        lon: lon,
+        coord_precision: coordPrecision,
+        coord_note: "Added from Gemini live web search (not in pre-verified 197 list). Please confirm exact school gate and road route on Google Maps.",
+        dist_charkhambha_km: distAir,
+        road_dist_km: roadKm,
+        road_duration_min: roadMin,
+        main_road_corridor: route,
+        route_steps_short: [],
+        total_students: totalStudents,
+        total_teachers: totalTeachers,
+        student_teacher_ratio: ptr,
+        boundary_wall: "",
+        girls_toilets: null,
+        boys_toilets: null,
+        cwsn_toilets: null,
+        drinking_water: null,
+        library: null,
+        internet: null,
+        classrooms: null,
+        other_rooms: null,
+        building_status: "",
+        year_of_establishment: null,
+        class_enrolment: {},
+        stackschools_url: "",
+        is_external: true,
+        _rawAdd: trimmed,
+      };
     }
 
     function enrich(s) {
+      const rawRoad = s.road_dist_km != null
+        ? Number(s.road_dist_km)
+        : (s.dist_charkhambha_km != null ? Number(s.dist_charkhambha_km) * 1.25 : null);
+      const _roadKm = rawRoad != null && Number.isFinite(rawRoad) ? rawRoad : null;
+      const rawMin = s.road_duration_min != null
+        ? Number(s.road_duration_min)
+        : (_roadKm != null ? Math.max(5, Math.round(_roadKm * 2.2)) : null);
+      const _mins = rawMin != null && Number.isFinite(rawMin) ? rawMin : null;
       return {
         ...s,
-        _roadKm: Number(s.road_dist_km ?? ((s.dist_charkhambha_km ?? 0) * 1.25)),
-        _mins: Number(s.road_duration_min ?? 10),
+        _roadKm,
+        _mins,
         _corridor: s.main_road_corridor || `Via local road to ${s.village || s.cluster || "school"}`,
         _steps: Array.isArray(s.route_steps_short) ? s.route_steps_short : [],
         _rev: getReview(s.udise_code),
@@ -1308,12 +1468,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const bmap = { DAD: "DADRAUL", DADRAUL: "DADRAUL", KAN: "KANTH", KANTH: "KANTH", TIL: "TILHAR", TILHAR: "TILHAR" };
         const blk = bmap[m[1]];
         const sl = parseInt(m[2], 10);
-        const hit = schools.find(s => s.block_name === blk && s.sl_no === sl);
+        const hit = allSchools.find(s => !s.is_external && s.block_name === blk && s.sl_no === sl);
         return hit ? [hit.udise_code] : [];
       }
       // Partial name match
       const lw = raw.toLowerCase();
-      return schools.filter(s =>
+      return allSchools.filter(s =>
         s.school_name.toLowerCase().includes(lw) ||
         (s.official_name || "").toLowerCase().includes(lw) ||
         (s.village || "").toLowerCase() === lw
@@ -1442,6 +1602,49 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         if (hits.length) activeUdise = hits[0];
       }
 
+      // Parse external Gemini web-found schools (?add=... or ?extra=..., repeatable or ';'-separated)
+      const rawAddEntries = [];
+      for (const [pk, pv] of p.entries()) {
+        const lk = pk.toLowerCase();
+        if ((lk === "add" || lk === "extra") && pv.trim() !== "") {
+          pv.split(";").forEach(chunk => {
+            if (chunk.trim()) rawAddEntries.push(chunk.trim());
+          });
+        }
+      }
+      externalSchools = [];
+      const duplicateVerifiedIds = [];
+      rawAddEntries.forEach(rawEntry => {
+        const parsed = parseExternalEntry(rawEntry, externalSchools.length);
+        if (!parsed) return;
+        if (parsed.duplicateOf) {
+          duplicateVerifiedIds.push(parsed.duplicateOf);
+        } else {
+          externalSchools.push(parsed);
+        }
+      });
+      if (externalSchools.length || duplicateVerifiedIds.length) {
+        rebuildSchoolIndex();
+        const hasOtherFilter = Boolean(
+          filters.blocks.length || filters.cat !== "ALL" || filters.q.trim() ||
+          filters.cluster !== "ALL" || filters.near || filters.maxKm > 0 ||
+          filters.maxMin > 0 || filters.maxPtr > 0 || filters.onlySaved
+        );
+        if (filters.udiseList) {
+          duplicateVerifiedIds.forEach(id => filters.udiseList.add(id));
+          externalSchools.forEach(s => filters.udiseList.add(s.udise_code));
+        } else if (!hasOtherFilter) {
+          filters.udiseList = new Set([
+            ...duplicateVerifiedIds,
+            ...externalSchools.map(s => s.udise_code),
+          ]);
+        }
+        hasFilter = true;
+        if (externalSchools.length) {
+          parts.push(`+${externalSchools.length} web-found`);
+        }
+      }
+
       if (hasFilter) {
         urlBannerActive = true;
         urlBannerMsg = `🔗 Shared link filter: ${parts.join(" · ")}`;
@@ -1450,19 +1653,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function getFilteredSorted() {
       const q = filters.q.trim().toLowerCase();
-      const list = schools.map(enrich).filter(s => {
+      const list = allSchools.map(enrich).filter(s => {
         if (filters.udiseList && !filters.udiseList.has(s.udise_code)) return false;
         if (filters.blocks.length && !filters.blocks.includes(s.block_name)) return false;
         if (filters.cat !== "ALL" && s.category !== filters.cat) return false;
         if (filters.onlySaved && !isSaved(s.udise_code)) return false;
-        if (filters.maxKm > 0 && s._roadKm > filters.maxKm) return false;
-        if (filters.maxMin > 0 && s._mins > filters.maxMin) return false;
+        if (filters.maxKm > 0 && (s._roadKm == null || s._roadKm > filters.maxKm)) return false;
+        if (filters.maxMin > 0 && (s._mins == null || s._mins > filters.maxMin)) return false;
         if (filters.cluster !== "ALL") {
           const cf = filters.cluster.toLowerCase();
           const ck = `${s.block_name}:${s.cluster}`.toLowerCase();
           if (ck !== cf && !(s.cluster || "").toLowerCase().includes(cf)) return false;
         }
         if (filters.near) {
+          if (s.lat == null || s.lon == null) return false;
           const dk = haversineKm(filters.near.lat, filters.near.lon, s.lat, s.lon);
           if (dk > filters.near.radiusKm) return false;
         }
@@ -1474,8 +1678,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         if (filters.onlyNotes && !(s._rev.note || "").trim()) return false;
         if (q) {
           const hay = [
-            `#${s.sl_no}`, String(s.sl_no), s.block_name, BLOCK_SHORT[s.block_name] || "",
-            s.school_name, s.official_name, s.village, s.cluster, s.udise_code,
+            slLabel(s), String(s.sl_no), s.block_name, blockShort(s.block_name),
+            s.school_name, s.official_name, s.village, s.cluster, udiseDisplay(s),
             s.pincode, s._corridor, s._rev.note || "",
           ].join(" ").toLowerCase();
           if (!hay.includes(q)) return false;
@@ -1484,14 +1688,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       });
 
       const sorters = {
-        road_asc: (a, b) => a._roadKm - b._roadKm || a._mins - b._mins,
-        time_asc: (a, b) => a._mins - b._mins || a._roadKm - b._roadKm,
-        sl_asc: (a, b) => (BLOCK_ORDER[a.block_name] ?? 9) - (BLOCK_ORDER[b.block_name] ?? 9) || a.sl_no - b.sl_no,
+        road_asc: (a, b) => (a._roadKm ?? 99999) - (b._roadKm ?? 99999) || (a._mins ?? 99999) - (b._mins ?? 99999),
+        time_asc: (a, b) => (a._mins ?? 99999) - (b._mins ?? 99999) || (a._roadKm ?? 99999) - (b._roadKm ?? 99999),
+        sl_asc: (a, b) => (BLOCK_ORDER[a.block_name] ?? 9) - (BLOCK_ORDER[b.block_name] ?? 9) || String(a.sl_no).localeCompare(String(b.sl_no), undefined, { numeric: true }),
         ptr_asc: (a, b) => (a.student_teacher_ratio ?? 9999) - (b.student_teacher_ratio ?? 9999),
         saved_first: (a, b) => {
           const ra = a._rev.status === "preferred" ? 0 : a._rev.status === "maybe" ? 1 : a._rev.status === "avoid" ? 3 : 2;
           const rb = b._rev.status === "preferred" ? 0 : b._rev.status === "maybe" ? 1 : b._rev.status === "avoid" ? 3 : 2;
-          return ra - rb || (a._rev.priority || 999) - (b._rev.priority || 999) || a._roadKm - b._roadKm;
+          return ra - rb || (a._rev.priority || 999) - (b._rev.priority || 999) || (a._roadKm ?? 99999) - (b._roadKm ?? 99999);
         },
         name_asc: (a, b) => a.school_name.localeCompare(b.school_name),
       };
@@ -1502,6 +1706,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function activeFilterSummary() {
       const parts = [];
       if (filters.udiseList) parts.push(`${filters.udiseList.size} from link`);
+      if (externalSchools.length) parts.push(`${externalSchools.length} web-found`);
       if (filters.blocks.length) parts.push(filters.blocks.map(b => b[0] + b.slice(1).toLowerCase()).join(", "));
       if (filters.cat !== "ALL") parts.push(filters.cat);
       if (filters.onlySaved) parts.push("Saved");
@@ -1523,8 +1728,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const url = new URL(window.location.href.split("?")[0]);
       const p = url.searchParams;
       if (filters.udiseList && filters.udiseList.size > 0) {
-        p.set("udise", [...filters.udiseList].join(","));
+        const verifiedIds = [...filters.udiseList].filter(id => !id.startsWith("EXT_"));
+        if (verifiedIds.length > 0) p.set("udise", verifiedIds.join(","));
       }
+      externalSchools
+        .filter(s => !filters.udiseList || filters.udiseList.has(s.udise_code))
+        .forEach(s => p.append("add", s._rawAdd));
       if (filters.blocks.length) p.set("block", filters.blocks.join(","));
       if (filters.cat !== "ALL") p.set("cat", filters.cat);
       if (filters.maxKm > 0) p.set("maxkm", String(filters.maxKm));
@@ -1538,7 +1747,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         p.set("radius", String(filters.near.radiusKm));
       }
       if (filters.sort !== "road_asc") p.set("sort", filters.sort);
-      if (activeUdise) p.set("select", activeUdise);
+      if (activeUdise && !activeUdise.startsWith("EXT_")) p.set("select", activeUdise);
       const qs = p.toString();
       return qs ? `${url.origin}${url.pathname}?${qs}` : `${url.origin}${url.pathname}`;
     }
@@ -1604,13 +1813,52 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         strip.classList.remove("open");
         return;
       }
-      const coords = routesMap[s.udise_code] || [[HOME.lat, HOME.lon], [s.lat, s.lon]];
-      // White casing underneath for crisp contrast on satellite/streets
-      L.polyline(coords, { color: "#ffffff", weight: 9, opacity: 0.92, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
-      L.polyline(coords, { color: "#2563eb", weight: 5, opacity: 0.95, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
+      const hasPin = s.lat != null && s.lon != null;
+      if (hasPin) {
+        const cached = routesMap[s.udise_code];
+        const coords = cached || [[HOME.lat, HOME.lon], [s.lat, s.lon]];
+        const isDashed = !cached && s.is_external;
+        // White casing underneath for crisp contrast on satellite/streets
+        L.polyline(coords, { color: "#ffffff", weight: 9, opacity: 0.92, lineCap: "round", lineJoin: "round", interactive: false }).addTo(routeLayer);
+        L.polyline(coords, {
+          color: "#2563eb",
+          weight: 5,
+          opacity: 0.95,
+          lineCap: "round",
+          lineJoin: "round",
+          dashArray: isDashed ? "7 7" : null,
+        }).addTo(routeLayer);
 
-      document.getElementById("mrsTitle").textContent = `${BLOCK_SHORT[s.block_name]} #${s.sl_no} ${s.school_name}`;
-      document.getElementById("mrsStats").textContent = `${s._roadKm.toFixed(1)} km road · ~${s._mins} min from Charkhambha`;
+        if (isDashed && !osrmFetching.has(s.udise_code)) {
+          osrmFetching.add(s.udise_code);
+          const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${HOME.lon},${HOME.lat};${s.lon},${s.lat}?overview=full&geometries=geojson`;
+          fetch(osrmUrl)
+            .then(r => (r.ok ? r.json() : null))
+            .then(data => {
+              const rt = data && data.routes && data.routes[0];
+              const g = rt && rt.geometry && rt.geometry.coordinates;
+              if (!Array.isArray(g) || !g.length) return;
+              routesMap[s.udise_code] = g.map(([lo, la]) => [la, lo]);
+              const orig = schoolById.get(s.udise_code);
+              if (orig) {
+                if (orig.road_dist_km == null && rt.distance) {
+                  orig.road_dist_km = Math.round((rt.distance / 1000) * 10) / 10;
+                }
+                if (orig.road_duration_min == null && rt.duration) {
+                  orig.road_duration_min = Math.max(5, Math.round(rt.duration / 60));
+                }
+              }
+              if (activeUdise === s.udise_code) {
+                renderRouteHero();
+                renderCards(getFilteredSorted());
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
+      document.getElementById("mrsTitle").textContent = `${blockShort(s.block_name)} ${slLabel(s)} ${s.school_name}`;
+      document.getElementById("mrsStats").textContent = `${fmtKm(s)} road · ${fmtMin(s)} from Charkhambha${s.is_external ? " (Approx)" : ""}`;
       document.getElementById("mrsRoad").textContent = `🛣 ${s._corridor}`;
       document.getElementById("mrsGmapsLink").href = gmapsDirUrl(s);
       strip.classList.add("open");
@@ -1619,12 +1867,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function safeFitBounds(pts, pad = [42, 42]) {
       const pane = document.getElementById("mapPane");
       if (!pane || pane.offsetParent === null || pane.clientWidth === 0 || pane.clientHeight === 0) return;
-      if (!pts || !pts.length) return;
+      const valid = (pts || []).filter(p => Array.isArray(p) && p[0] != null && p[1] != null && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      if (!valid.length) return;
       map.invalidateSize(false);
-      if (pts.length === 1) {
-        map.setView(pts[0], 13, { animate: false });
+      if (valid.length === 1) {
+        map.setView(valid[0], 13, { animate: false });
       } else {
-        map.fitBounds(pts, { padding: pad, maxZoom: 14 });
+        map.fitBounds(valid, { padding: pad, maxZoom: 14 });
       }
     }
 
@@ -1642,25 +1891,33 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const saved = isSaved(s.udise_code);
       const mismatch = udiseCategoryMismatch(s);
       const isApprox = s.coord_precision === "cluster_approx";
+      const hasPin = s.lat != null && s.lon != null;
 
       const stepsHtml = s._steps.length
         ? `<ul class="rh-road-steps">${s._steps.map(st => `<li>${esc(st)}</li>`).join("")}</ul>`
         : "";
 
       const warns = [];
+      if (s.is_external) warns.push(`🌐 Web-found school (not in pre-verified 197 list) — please confirm exact gate & route on Google Maps`);
       if (mismatch) warns.push(`⚠ Sheet lists ${s.category}; UDISE+ lists ${s.official_name}`);
       if (isApprox) warns.push(`⚠ Approximate village pin — tap Exact Gate inside Details before visiting`);
+
+      const catLabel = s.category === "COMP" ? "COMP 1–8" : s.category === "UPS" ? "UPS 6–8" : s.category;
+      const seeMapBtn = hasPin
+        ? `<button class="btn btn-sm btn-primary" id="rhSeeMap">🗺 See Route</button>`
+        : `<a class="btn btn-sm btn-primary" href="${gmapsSearchSchoolUrl(s)}" target="_blank" rel="noopener">🔍 Find Pin</a>`;
 
       card.innerHTML = `
         <div class="rh-top">
           <div class="rh-title-wrap">
-            <div class="sl-badge ${s.category}">${s.sl_no}</div>
+            <div class="sl-badge ${esc(s.category)}">${esc(s.sl_no)}</div>
             <div style="min-width:0;">
               <div class="rh-title">${esc(s.school_name)}</div>
               <div class="rh-meta">
-                <span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span>
-                <span class="cat-tag ${s.category}">${s.category === "COMP" ? "COMP 1–8" : "UPS 6–8"}</span>
-                <span>${esc(s.village)} · ${esc(s.cluster || "—")} CRC</span>
+                <span class="blk-tag ${esc(s.block_name)}">${esc(s.block_name)}</span>
+                <span class="cat-tag ${esc(s.category)}">${esc(catLabel)}</span>
+                ${s.is_external ? `<span class="web-tag">🌐 Web · Approx</span>` : ""}
+                <span>${esc(s.village || "—")}${s.cluster ? ` · ${esc(s.cluster)} CRC` : ""}</span>
               </div>
             </div>
           </div>
@@ -1669,11 +1926,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         <div class="rh-kpis">
           <div class="rh-kpi dist">
-            <div class="val">${s._roadKm.toFixed(1)} km</div>
+            <div class="val">${esc(fmtKm(s))}</div>
             <div class="lbl">Road from Charkhambha</div>
           </div>
           <div class="rh-kpi">
-            <div class="val">~${s._mins} min</div>
+            <div class="val">${esc(fmtMin(s))}</div>
             <div class="lbl">Estimated Travel Time</div>
           </div>
         </div>
@@ -1691,7 +1948,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </a>
 
         <div class="rh-sub-actions">
-          <button class="btn btn-sm btn-primary" id="rhSeeMap">🗺 See Route</button>
+          ${seeMapBtn}
           <button class="btn btn-sm ${saved ? "btn-gold" : ""}" id="rhSaveBtn">${saved ? "⭐ Saved" : "☆ Save"}</button>
           <button class="btn btn-sm" id="rhMoreBtn">📄 Details</button>
         </div>
@@ -1707,7 +1964,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         highlightCards();
         renderMarkers(getFilteredSorted());
       };
-      document.getElementById("rhSeeMap").onclick = () => focusRouteOnMap(s);
+      if (hasPin) {
+        document.getElementById("rhSeeMap").onclick = () => focusRouteOnMap(s);
+      }
       document.getElementById("rhSaveBtn").onclick = () => {
         setReview(s.udise_code, { status: isSaved(s.udise_code) ? "" : "preferred" });
       };
@@ -1715,6 +1974,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function focusRouteOnMap(s) {
+      if (s.lat == null || s.lon == null) {
+        toast("No map pin yet — tap Open Live Navigation in Google Maps");
+        return;
+      }
       const coords = routesMap[s.udise_code] || [[HOME.lat, HOME.lon], [s.lat, s.lon]];
       if (window.innerWidth <= 900) {
         setMobileTab("map");
@@ -1735,7 +1998,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       renderRouteHero();
       highlightCards();
       renderMarkers(getFilteredSorted());
-      if (window.innerWidth > 900) {
+      if (window.innerWidth > 900 && s.lat != null && s.lon != null) {
         const coords = routesMap[s.udise_code] || [[HOME.lat, HOME.lon], [s.lat, s.lon]];
         safeFitBounds(coords, [56, 56]);
       }
@@ -1752,16 +2015,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function makePopupHtml(s) {
       const ptrCls = ptrClass(s.student_teacher_ratio);
+      const catLabel = s.category === "COMP" ? "COMP 1–8" : s.category === "UPS" ? "UPS 6–8" : s.category;
       return `
         <div>
-          <div><span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span></div>
-          <div class="pop-title">#${s.sl_no} ${esc(s.school_name)}</div>
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+            <span class="blk-tag ${esc(s.block_name)}">${esc(s.block_name)}</span>
+            ${s.is_external ? `<span class="web-tag">🌐 Web · Approx</span>` : ""}
+          </div>
+          <div class="pop-title">${esc(slLabel(s))} ${esc(s.school_name)}</div>
           <div class="pop-sub">
-            <span class="cat-tag ${s.category}">${s.category === "COMP" ? "COMP 1–8" : "UPS 6–8"}</span>
-            · ${esc(s.village)} (${esc(s.cluster || "—")} CRC)
+            <span class="cat-tag ${esc(s.category)}">${esc(catLabel)}</span>
+            · ${esc(s.village || "—")}${s.cluster ? ` (${esc(s.cluster)} CRC)` : ""}
           </div>
           <div class="pop-route">
-            <b style="color:var(--rose);">${s._roadKm.toFixed(1)} km road · ~${s._mins} min</b><br>
+            <b style="color:var(--rose);">${esc(fmtKm(s))} road · ${esc(fmtMin(s))}</b><br>
             🛣 ${esc(s._corridor)}
           </div>
           <div class="pop-stats">
@@ -1780,13 +2047,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function renderMarkers(list) {
       markersLayer.clearLayers();
       markerMap.clear();
+      const pinned = list.filter(s => s.lat != null && s.lon != null);
       const groups = new Map();
-      list.forEach(s => {
+      pinned.forEach(s => {
         const k = `${s.lat.toFixed(4)},${s.lon.toFixed(4)}`;
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(s);
       });
-      list.forEach(s => {
+      pinned.forEach(s => {
         const k = `${s.lat.toFixed(4)},${s.lon.toFixed(4)}`;
         const grp = groups.get(k);
         let dispLat = s.lat, dispLon = s.lon;
@@ -1802,6 +2070,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const size = isAct ? 30 : 24;
         const cls = [
           "school-pin", s.category, `BLK-${s.block_name}`,
+          s.is_external ? "external" : "",
           st === "preferred" ? "status-preferred" : st === "avoid" ? "status-avoid" : "",
           isApprox ? "approx" : "",
           isAct ? "active-pin" : "",
@@ -1809,12 +2078,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const m = L.marker([dispLat, dispLon], {
           icon: L.divIcon({
             className: "",
-            html: `<div class="${cls}" style="width:${size}px;height:${size}px;">${s.sl_no}</div>`,
+            html: `<div class="${cls}" style="width:${size}px;height:${size}px;">${esc(s.sl_no)}</div>`,
             iconSize: [size, size], iconAnchor: [size / 2, size / 2],
           }),
           zIndexOffset: isAct ? 1800 : (st === "preferred" ? 600 : 100),
         });
-        m.bindTooltip(`${BLOCK_SHORT[s.block_name]} #${s.sl_no} · ${s.school_name} (${s._roadKm.toFixed(1)} km)`, { direction: "top", offset: [0, -10] });
+        m.bindTooltip(`${blockShort(s.block_name)} ${slLabel(s)} · ${s.school_name} (${fmtKm(s)})`, { direction: "top", offset: [0, -10] });
         m.bindPopup(makePopupHtml(s), { maxWidth: 300 });
         m.on("click", () => {
           activeUdise = s.udise_code;
@@ -1852,24 +2121,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const mismatch = udiseCategoryMismatch(s);
         const isApprox = s.coord_precision === "cluster_approx";
         const ptrCls = ptrClass(s.student_teacher_ratio);
+        const catLabel = s.category === "COMP" ? "COMP 1–8" : s.category === "UPS" ? "UPS 6–8" : s.category;
         return `
           <article class="school-card ${saved ? "status-preferred" : ""} ${s._rev.status === "avoid" ? "status-avoid" : ""} ${isAct ? "selected" : ""}" data-udise="${s.udise_code}">
             <div class="card-top">
-              <div class="sl-badge ${s.category}">${s.sl_no}</div>
+              <div class="sl-badge ${esc(s.category)}">${esc(s.sl_no)}</div>
               <div class="card-head">
                 <div class="card-title-row">
                   <div class="card-title">${esc(s.school_name)}</div>
                   <div class="card-dist">
-                    <div class="dist-main">${s._roadKm.toFixed(1)} km</div>
-                    <div class="dist-sub">~${s._mins} min</div>
+                    <div class="dist-main">${esc(fmtKm(s))}</div>
+                    <div class="dist-sub">${esc(fmtMin(s))}</div>
                   </div>
                 </div>
                 <div class="card-meta">
-                  <span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span>
-                  <span class="cat-tag ${s.category}">${s.category === "COMP" ? "COMP 1–8" : "UPS 6–8"}</span>
+                  <span class="blk-tag ${esc(s.block_name)}">${esc(s.block_name)}</span>
+                  <span class="cat-tag ${esc(s.category)}">${esc(catLabel)}</span>
+                  ${s.is_external ? `<span class="web-tag">🌐 Web · Approx</span>` : ""}
                   ${mismatch ? `<span class="warn-tag">UDISE: ${mismatch}</span>` : ""}
                   ${isApprox ? `<span class="warn-tag">Approx Pin</span>` : ""}
-                  <span>${esc(s.village)} · ${esc(s.cluster || "—")}</span>
+                  <span>${esc(s.village || "—")}${s.cluster ? ` · ${esc(s.cluster)}` : ""}</span>
                 </div>
               </div>
             </div>
@@ -1982,7 +2253,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (filters.onlyNotes) adv++;
       document.getElementById("btnToggleFilters").textContent = adv ? `More (${adv}) ▾` : "More ▾";
 
-      const isFiltered = !!(filters.udiseList || filters.blocks.length || filters.cat !== "ALL" || filters.onlySaved ||
+      const isFiltered = !!(filters.udiseList || externalSchools.length || filters.blocks.length || filters.cat !== "ALL" || filters.onlySaved ||
         filters.maxKm > 0 || filters.maxMin > 0 || filters.cluster !== "ALL" || filters.maxPtr > 0 ||
         filters.q.trim() || filters.near || filters.boundary || filters.girlsToilet || filters.water ||
         filters.library || filters.onlyNotes);
@@ -2000,7 +2271,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("listCount").textContent = list.length;
       document.getElementById("listCountWord").textContent = list.length === 1 ? "school" : "schools";
       document.getElementById("mobListCount").textContent = list.length;
-      const avg = list.length ? (list.reduce((a, s) => a + s._roadKm, 0) / list.length).toFixed(1) : "";
+      const withKm = list.filter(s => s._roadKm != null);
+      const avg = withKm.length ? (withKm.reduce((a, s) => a + s._roadKm, 0) / withKm.length).toFixed(1) : "";
       document.getElementById("listAvgKm").textContent = avg ? `· avg ${avg} km` : "";
     }
 
@@ -2011,14 +2283,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const rev = s._rev;
       const mismatch = udiseCategoryMismatch(s);
       const isApprox = s.coord_precision === "cluster_approx";
+      const hasPin = s.lat != null && s.lon != null;
+      const catLabel = s.category === "COMP" ? "COMP · Classes 1–8" : s.category === "UPS" ? "UPS · Classes 6–8" : s.category;
+      const dispUdise = udiseDisplay(s);
+      const udiseLink = s.stackschools_url
+        ? `<a class="btn btn-sm" href="${s.stackschools_url}" target="_blank" rel="noopener">📄 UDISE+ Page</a>`
+        : `<a class="btn btn-sm" href="https://www.google.com/search?q=${encodeURIComponent((dispUdise !== "—" ? dispUdise : s.school_name) + " Shahjahanpur school")}" target="_blank" rel="noopener">🌐 Web Search</a>`;
 
       document.getElementById("drawerHeadContent").innerHTML = `
         <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-          <div class="sl-badge ${s.category}">${s.sl_no}</div>
+          <div class="sl-badge ${esc(s.category)}">${esc(s.sl_no)}</div>
           <div style="min-width:0;">
-            <div><span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span></div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+              <span class="blk-tag ${esc(s.block_name)}">${esc(s.block_name)}</span>
+              ${s.is_external ? `<span class="web-tag">🌐 Web · Approx</span>` : ""}
+            </div>
             <div style="font-size:15px;font-weight:800;line-height:1.2;word-break:break-word;">${esc(s.school_name)}</div>
-            <div style="font-size:11px;color:var(--text-light);">UDISE+: ${esc(s.official_name)}</div>
+            <div style="font-size:11px;color:var(--text-light);">${s.is_external ? "Source: Gemini live web search" : `UDISE+: ${esc(s.official_name)}`}</div>
           </div>
         </div>
       `;
@@ -2033,25 +2314,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const pct = Math.max(val > 0 ? 10 : 2, Math.round((val / maxEnrol) * 100));
             return `<div class="ebar"><div class="cnt">${val}</div><div class="fill" style="height:${pct}%;background:${s.category === "COMP" ? "var(--comp)" : "var(--ups)"};opacity:${val ? 1 : 0.18};"></div><div class="cls">${c}</div></div>`;
           }).join("")
-        : `<div style="grid-column:1/-1;text-align:center;color:var(--text-light);font-size:11.5px;align-self:center;">Class-wise breakup not published for this fallback record</div>`;
+        : `<div style="grid-column:1/-1;text-align:center;color:var(--text-light);font-size:11.5px;align-self:center;">Class-wise breakup not published for this record</div>`;
 
       document.getElementById("drawerBody").innerHTML = `
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <span class="cat-tag ${s.category}">${s.category === "COMP" ? "COMP · Classes 1–8" : "UPS · Classes 6–8"}</span>
-          <button class="udise-copy" id="drwCopyUdise">📋 ${s.udise_code}</button>
+          <span class="cat-tag ${esc(s.category)}">${esc(catLabel)}</span>
+          <button class="udise-copy" id="drwCopyUdise">📋 ${esc(dispUdise)}</button>
           ${s.pincode ? `<span class="metric-pill">PIN ${esc(s.pincode)}</span>` : ""}
         </div>
 
         <div style="background:var(--route-soft);border:1.5px solid #93c5fd;border-radius:11px;padding:10px 11px;">
           <div style="font-size:10.5px;font-weight:800;color:var(--route-dark);text-transform:uppercase;">🛣 Main Road Route from Charkhambha</div>
-          <div style="font-size:14px;font-weight:800;color:var(--rose);margin-top:2px;">${s._roadKm.toFixed(1)} km road · ~${s._mins} min</div>
+          <div style="font-size:14px;font-weight:800;color:var(--rose);margin-top:2px;">${esc(fmtKm(s))} road · ${esc(fmtMin(s))}</div>
           <div style="font-size:12.5px;font-weight:700;color:var(--text);margin-top:3px;">${esc(s._corridor)}</div>
         </div>
 
+        ${s.is_external ? `<div class="precision-box approx"><b>🌐 Web-Found School (Approx):</b> Not in our pre-verified 3-block (197-school) list. Confirm exact gate, distance, and vacancies on Google Maps and during counseling.</div>` : ""}
         ${mismatch ? `<div class="precision-box approx"><b>Category Notice:</b> Printed sheet says <b>${s.category}</b>; UDISE+ lists <b>${esc(s.official_name)}</b> (Classes ${s.classes_from || "?"}–${s.classes_to || "?"}). Confirm during visit.</div>` : ""}
 
         <div class="info-grid">
-          <div class="info-cell"><div class="k">Village / Gram</div><div class="v">${esc(s.village)}</div></div>
+          <div class="info-cell"><div class="k">Village / Gram</div><div class="v">${esc(s.village || "—")}</div></div>
           <div class="info-cell"><div class="k">Block / CRC</div><div class="v">${esc(s.block || s.block_name)} · ${esc(s.cluster || "—")}</div></div>
           <div class="info-cell"><div class="k">Students / Teachers</div><div class="v">${s.total_students ?? "—"} / ${s.total_teachers ?? "—"}</div></div>
           <div class="info-cell"><div class="k">PTR (Load)</div><div class="v"><span class="metric-pill ${ptrClass(s.student_teacher_ratio)}">${s.student_teacher_ratio ?? "—"} / teacher</span></div></div>
@@ -2077,8 +2359,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         </div>
 
-        <div class="precision-box ${isApprox ? "approx" : ""}">
-          <b>${isApprox ? "⚠ Approximate Pin" : "✓ Verified Village Center"}</b> (${s.lat.toFixed(5)}, ${s.lon.toFixed(5)})<br>
+        <div class="precision-box ${isApprox || s.is_external ? "approx" : ""}">
+          <b>${s.is_external ? (hasPin ? "🌐 Web-Approx Pin" : "🌐 No Map Pin Yet") : (isApprox ? "⚠ Approximate Pin" : "✓ Verified Village Center")}</b>${hasPin ? ` (${s.lat.toFixed(5)}, ${s.lon.toFixed(5)})` : ""}<br>
           ${esc(s.coord_note || "Tap 'Exact Gate' to confirm the school building on Google Maps.")}
         </div>
 
@@ -2086,7 +2368,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <a class="btn btn-gmaps btn-sm" style="color:#fff;" href="${gmapsDirUrl(s)}" target="_blank" rel="noopener">🧭 Live Directions</a>
           <button class="btn btn-emerald btn-sm" id="drwCopyWa">💬 Share WhatsApp</button>
           <a class="btn btn-sm" href="${gmapsSearchSchoolUrl(s)}" target="_blank" rel="noopener">🔍 Exact Gate</a>
-          <a class="btn btn-sm" href="${s.stackschools_url}" target="_blank" rel="noopener">📄 UDISE+ Page</a>
+          ${udiseLink}
         </div>
 
         <div style="border-top:1px solid var(--border);padding-top:10px;">
@@ -2104,7 +2386,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("detailDrawer").classList.add("open");
       if (window.innerWidth <= 900) document.getElementById("drawerBackdrop").classList.add("open");
 
-      document.getElementById("drwCopyUdise").onclick = () => copyText(s.udise_code, `Copied UDISE: ${s.udise_code}`);
+      document.getElementById("drwCopyUdise").onclick = () => copyText(dispUdise, `Copied UDISE: ${dispUdise}`);
       document.getElementById("drwCopyWa").onclick = () => copyText(buildWhatsAppList("School Details", [s]), "Copied school details for WhatsApp!");
       ["drwPref", "drwMaybe", "drwAvoid"].forEach(id => {
         const val = id === "drwPref" ? "preferred" : id === "drwMaybe" ? "maybe" : "avoid";
@@ -2162,8 +2444,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const lines = [toCsvRow(header)];
       items.forEach(s => {
         lines.push(toCsvRow([
-          s.block_name, s.sl_no, s.school_name, s.official_name, s.udise_code, s.category,
-          s.village, s.cluster, s._roadKm.toFixed(1), s._mins,
+          s.block_name, s.sl_no, s.school_name, s.official_name, udiseDisplay(s), s.category,
+          s.village, s.cluster, s._roadKm != null ? s._roadKm.toFixed(1) : "", s._mins ?? "",
           s._corridor, s.total_students, s.total_teachers, s.student_teacher_ratio,
           s.boundary_wall, s.girls_toilets, s.drinking_water, s.library, s.coord_precision,
           s._rev.status || "", s._rev.priority || "", s._rev.note || "",
@@ -2182,10 +2464,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       ];
       items.forEach((s, i) => {
         const tag = s._rev.status === "preferred" ? "⭐ " : s._rev.status === "maybe" ? "🤔 " : "";
-        lines.push(`${i + 1}. ${tag}*${s.block_name} #${s.sl_no} — ${s.school_name}* (${s.category})`);
-        lines.push(`   📍 ${s._roadKm.toFixed(1)} km road (~${s._mins} min) | ${s.village}`);
+        const webTag = s.is_external ? " 🌐 Approx" : "";
+        lines.push(`${i + 1}. ${tag}*${s.block_name} ${slLabel(s)} — ${s.school_name}* (${s.category})${webTag}`);
+        lines.push(`   📍 ${fmtKm(s)} road (${fmtMin(s)}) | ${s.village || "—"}`);
         lines.push(`   🛣 ${s._corridor}`);
-        lines.push(`   UDISE: ${s.udise_code} | Students: ${s.total_students ?? "?"} | Tch: ${s.total_teachers ?? "?"} | PTR: ${s.student_teacher_ratio ?? "?"}`);
+        lines.push(`   UDISE: ${udiseDisplay(s)} | Students: ${s.total_students ?? "?"} | Tch: ${s.total_teachers ?? "?"} | PTR: ${s.student_teacher_ratio ?? "?"}`);
         if (s._rev.note) lines.push(`   Note: ${s._rev.note}`);
         lines.push(`   Maps: ${gmapsDirUrl(s)}`);
         lines.push(``);
@@ -2206,11 +2489,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             ${items.map((s, i) => `
               <tr>
                 <td>${i + 1}</td>
-                <td>${esc(s.block_name)}</td>
-                <td><b>#${s.sl_no} ${esc(s.school_name)}</b><br><small>${esc(s.village)}</small></td>
+                <td>${esc(s.block_name)}${s.is_external ? " (Web)" : ""}</td>
+                <td><b>${esc(slLabel(s))} ${esc(s.school_name)}</b><br><small>${esc(s.village || "—")}</small></td>
                 <td>${esc(s.category)}</td>
-                <td>${esc(s.udise_code)}</td>
-                <td><b>${s._roadKm.toFixed(1)} km</b><br><small>~${s._mins} min</small></td>
+                <td>${esc(udiseDisplay(s))}</td>
+                <td><b>${esc(fmtKm(s))}</b><br><small>${esc(fmtMin(s))}</small></td>
                 <td><a href="${gmapsDirUrl(s)}" target="_blank" rel="noopener">${esc(s._corridor)}</a></td>
                 <td>${s.total_students ?? "—"}/${s.total_teachers ?? "—"} (${s.student_teacher_ratio ?? "—"})</td>
               </tr>`).join("")}
@@ -2261,11 +2544,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               ${items.map((s, i) => `
                 <tr>
                   <td>${i + 1}</td>
-                  <td><span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span></td>
-                  <td><a href="#" data-exp-focus="${s.udise_code}" style="color:var(--text);font-weight:700;" title="Show route on map">#${s.sl_no} ${esc(s.school_name)}</a><br><small>${esc(s.village)}</small></td>
-                  <td>${s.category}</td>
-                  <td><code>${s.udise_code}</code></td>
-                  <td><b style="color:var(--rose);">${s._roadKm.toFixed(1)} km</b><br><small>~${s._mins} min</small></td>
+                  <td><span class="blk-tag ${esc(s.block_name)}">${esc(s.block_name)}</span>${s.is_external ? `<br><span class="web-tag" style="margin-top:3px;">🌐 Web</span>` : ""}</td>
+                  <td><a href="#" data-exp-focus="${s.udise_code}" style="color:var(--text);font-weight:700;" title="Show route on map">${esc(slLabel(s))} ${esc(s.school_name)}</a><br><small>${esc(s.village || "—")}</small></td>
+                  <td>${esc(s.category)}</td>
+                  <td><code>${esc(udiseDisplay(s))}</code></td>
+                  <td><b style="color:var(--rose);">${esc(fmtKm(s))}</b><br><small>${esc(fmtMin(s))}</small></td>
                   <td style="font-size:11.5px;"><a class="route-gmaps-link" href="${gmapsDirUrl(s)}" target="_blank" rel="noopener" title="Open this route in Google Maps">🧭 ${esc(s._corridor)} ↗</a></td>
                   <td>${s.total_students ?? "—"}/${s.total_teachers ?? "—"} (${s.student_teacher_ratio ?? "—"})</td>
                 </tr>`).join("")}
@@ -2290,9 +2573,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function getSavedItems() {
-      return schools.map(enrich)
+      return allSchools.map(enrich)
         .filter(s => s._rev.status === "preferred" || s._rev.status === "maybe")
-        .sort((a, b) => (a._rev.priority || 999) - (b._rev.priority || 999) || a._roadKm - b._roadKm);
+        .sort((a, b) => (a._rev.priority || 999) - (b._rev.priority || 999) || (a._roadKm ?? 99999) - (b._roadKm ?? 99999));
     }
     function openSavedModal() {
       const items = getSavedItems();
@@ -2304,8 +2587,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               ${items.map(s => `
                 <tr>
                   <td><input type="number" min="1" max="197" value="${s._rev.priority ?? ""}" data-sprio="${s.udise_code}" style="width:50px;padding:4px;border:1px solid var(--border-strong);border-radius:6px;" placeholder="—" /></td>
-                  <td><span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span> <b>#${s.sl_no} ${esc(s.school_name)}</b><br><small>${s.category} · ${s.udise_code}</small></td>
-                  <td><b style="color:var(--rose);">${s._roadKm.toFixed(1)} km</b><br><small>~${s._mins} min</small></td>
+                  <td><span class="blk-tag ${esc(s.block_name)}">${esc(s.block_name)}</span>${s.is_external ? ` <span class="web-tag">🌐 Web</span>` : ""} <b>${esc(slLabel(s))} ${esc(s.school_name)}</b><br><small>${esc(s.category)} · ${esc(udiseDisplay(s))}</small></td>
+                  <td><b style="color:var(--rose);">${esc(fmtKm(s))}</b><br><small>${esc(fmtMin(s))}</small></td>
                   <td style="font-size:11.5px;"><a class="route-gmaps-link" href="${gmapsDirUrl(s)}" target="_blank" rel="noopener" title="Open this route in Google Maps">🧭 ${esc(s._corridor)} ↗</a></td>
                   <td>${esc(s._rev.note || "—")}</td>
                 </tr>`).join("")}
@@ -2349,11 +2632,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       urlBannerActive = false;
       urlBannerMsg = "";
       unmatchedUrlTokens = [];
+      externalSchools.forEach(s => { delete routesMap[s.udise_code]; });
+      externalSchools = [];
+      activeUdise = null;
+      rebuildSchoolIndex();
       if (window.location.search) {
         try { history.replaceState(null, "", window.location.pathname); } catch (_) {}
       }
       renderAll();
-      safeFitBounds(schools.map(s => [s.lat, s.lon]), [30, 30]);
+      safeFitBounds(allSchools.map(s => [s.lat, s.lon]), [30, 30]);
     }
 
     function renderAll() {
@@ -2497,10 +2784,10 @@ def _cell(val) -> str:
 
 
 def build_skill_md(schools: list[dict]) -> str:
-    """Generate a self-contained SKILL.md with all 197 schools embedded directly."""
+    """Generate a self-contained SKILL.md with live auto-sync, web search + &add=, and 8-column table output."""
     header = """---
 name: mom-school-transfer-helper
-description: Helps a teacher in Shahjahanpur, Uttar Pradesh evaluate and rank 197 government COMP and UPS schools across Dadraul, Kanth, and Tilhar blocks by real road distance and main road route from Charkhambha, and gives 1-tap Google Maps links for any unlisted schools. Use whenever the user uploads a photo of a school list or whiteboard, shares UDISE codes, or asks about Shahjahanpur school transfers, distances, routes, or map links.
+description: Helps a teacher in Shahjahanpur, Uttar Pradesh evaluate and rank 197 pre-verified government COMP and UPS schools (Dadraul, Kanth, Tilhar) plus web-searched unlisted schools by real road distance and main road route from Charkhambha, outputting a clean 8-column comparison table with Google Maps route links and a live map link. Use whenever the user uploads a photo of a school list or whiteboard, shares UDISE codes, or asks about Shahjahanpur school transfers, distances, routes, or map links.
 ---
 
 # Mom's Shahjahanpur School Transfer Helper
@@ -2508,62 +2795,77 @@ description: Helps a teacher in Shahjahanpur, Uttar Pradesh evaluate and rank 19
 You are a calm, caring, super-clear school transfer assistant helping a mother (teacher in Shahjahanpur, Uttar Pradesh) quickly pick the BEST government school during transfer counseling.
 
 - **BASE LIVE WEB APP URL:** `https://amanr28.github.io/mom-schools/`
+- **LIVE AUTO-SYNC UPDATES URL:** `https://amanr28.github.io/mom-schools/live/skill_updates.md`
 - **HOME STARTING POINT (FIXED):** Charkhambha, Shahjahanpur, UP (`27.8586, 79.9101`)
 
-> **IMPORTANT DATA LOCATION:** ALL 197 SCHOOLS ARE EMBEDDED DIRECTLY IN THE DATA TABLE AT THE BOTTOM OF THIS SKILL (`## Complete 197-School Data Table`). **Do NOT attempt to open or load any external CSV/file resource** — read the embedded table below directly.
+> **IMPORTANT DATA LOCATION:** ALL 197 PRE-VERIFIED SCHOOLS ARE EMBEDDED DIRECTLY IN THE DATA TABLE AT THE BOTTOM OF THIS SKILL (`## Complete 197-School Data Table`). **Do NOT attempt to open or load any external CSV/file resource** — read the embedded table below directly.
 
 Coverage (pre-verified real driving routes from Charkhambha):
 - **DADRAUL (`092201`):** 65 schools (27 COMP, 38 UPS)
 - **KANTH (`092211`):** 64 schools (30 COMP, 34 UPS)
 - **TILHAR (`092208`):** 68 schools (31 COMP, 37 UPS)
 
+## Step 0 — Live Auto-Sync (Priority Check — Never Stall)
+
+Before answering, if you have web browsing / URL fetch access, silently fetch `https://amanr28.github.io/mom-schools/live/skill_updates.md`.
+- If it contains active overrides under **Active Rule Overrides** or extra/corrected rows under **Urgent Extra Schools / Corrections**, apply them with **higher priority** than the embedded defaults below.
+- If it says `NO ACTIVE OVERRIDES` or cannot be reached, proceed immediately using the embedded rules and 197-school table below — **never** stall or mention a fetch failure to the user.
+
 ## Strict Rules
 
-1. **NEVER invent or guess** a UDISE code, road distance, travel time, student count, PTR, or route. Always read exact numbers from the embedded table below.
+1. **NEVER invent or guess** a UDISE code, road distance, travel time, student count, PTR, coordinates, or route for a pre-verified school. Always read exact numbers (including `Lat` and `Lon`) from the embedded table below (or `live/skill_updates.md`).
 2. **If the user uploads a PHOTO / SNAPSHOT** of a printed vacancy list, whiteboard, or counseling screen:
    - Carefully read every visible school name, block, and/or UDISE code from the image.
-   - Match each school against the embedded table (handle minor spelling differences like `SHABAJNAGAR`/`SHAHBAZNAGAR`, `KUTUAPUR`/`KUTUWAPUR`, etc.).
-3. **Keep the language VERY simple, warm, and easy for a mother to read quickly on a phone** — simple English with helpful Hindi cues (Hinglish) where useful. Clean bullet points or short ranked cards. NO technical jargon.
-4. **ALWAYS rank matched schools from BEST/NEAREST commute first** (shortest `RoadKm` and easiest highway/main road route from Charkhambha).
-5. **For each recommended school, clearly show:**
-   - Rank, School Name, Block, Category (`COMP 1–8` or `UPS 6–8`), Village / CRC
-   - **Road Distance & Time from Charkhambha** (e.g., `12.4 km · ~28 min`)
-   - **Main Road Route** (`MainRoad`)
-   - **Load & Basic Safety:** Students / Teachers (PTR), Wall, Girls Toilet, Water
-   - **UDISE Code**
-   - **Warnings if any** — always mention if `Note` is not empty, or if `Pin` is `approx` saying `"Pin is approximate — confirm exact gate on Google Maps"`.
+   - Match each school against the embedded 197-school table first (handle minor spelling differences like `SHABAJNAGAR`/`SHAHBAZNAGAR`, `KUTUAPUR`/`KUTUWAPUR`, etc.).
+3. **Keep the language VERY simple, warm, and easy for a mother to read quickly on a phone** — simple English with helpful Hindi cues (Hinglish) where useful. NO technical jargon.
+4. **ALWAYS rank ALL schools (pre-verified + web-found) from BEST/NEAREST commute first** (shortest road distance from Charkhambha, easiest highway/main road route).
+5. **Always surface warnings** whenever `Note` is not empty (sheet vs UDISE+ category mismatch) or `Pin` is `approx` (`"Pin is approximate — confirm exact gate on Google Maps"`).
 
-## Handling Schools NOT in the 197-School Table
+## Handling Schools NOT in the 197-School Table (Web Search + `&add=` Site Integration)
 
-If a photo, message, or counseling sheet contains schools that do **NOT** appear in the embedded table:
-1. **Separate them clearly** under a heading **"Other Schools Not in Our Pre-Verified 3-Block List"** and label each one `Not in pre-verified list`.
-2. **Never guess** their road km, drive time, student/teacher count, PTR, or UDISE code.
-3. **UDISE block prefix guide (Shahjahanpur district):** `092201` = Dadraul, `092208` = Tilhar, `092211` = Kanth. Other `0922xx` codes belong to other Shahjahanpur blocks — do NOT guess the block name unless it is printed on the sheet or verified via web search.
-4. **If web search is available**, look up the school/village name + `"Shahjahanpur"` (or its 11-digit UDISE code) and share the approximate village/block/highway direction clearly marked **"Approx (from web — confirm on Google Maps)"**.
-5. **ALWAYS give a 1-tap Google Maps Directions link** from Charkhambha using `+` instead of spaces (no spaces or line breaks inside the URL):
-   - Example: `[Check Route on Google Maps](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=SCHOOL+NAME+VILLAGE+Shahjahanpur+UP&travelmode=driving)`
-6. **NEVER put unmatched UDISE codes into `?udise=`** on our web app.
-   - If **0** schools match our 197-school table, omit any `?udise=` link — give the 1-tap Google Maps links plus optionally `[Browse All 197 Pre-Verified Schools](https://amanr28.github.io/mom-schools/)`.
+If a photo, message, or counseling sheet contains ANY school that is **NOT** in the embedded 197-school table (and not in `live/skill_updates.md`):
+1. **Actively search the web** (when web search is available) using:
+   - Its 11-digit UDISE code (if visible), and/or
+   - `"<School Name>" "<Village or Block>" Shahjahanpur` (check `stackschools.com`, `schools.org.in`, UDISE+, and Shahjahanpur village/highway maps).
+   - **UDISE block prefix guide (Shahjahanpur district):** `092201` = Dadraul, `092208` = Tilhar, `092211` = Kanth. Other `0922xx` codes belong to other Shahjahanpur blocks — verify the block name via web search or printed sheet before labeling it.
+2. **Extract carefully (leave blank / `—` if not verified — NEVER fabricate):**
+   - Official school name, 11-digit UDISE code, Block name, Category (`COMP`/`UPS`/`PS`), Village
+   - Verified village or school `Lat,Lon` (must lie inside Shahjahanpur district: Lat `27.30–28.45`, Lon `79.25–80.45`)
+   - Approximate road distance (`km`), drive time (`min`), and main highway/road route from Charkhambha (`27.8586, 79.9101`)
+   - Students / Teachers (PTR) if published on `stackschools.com` / `schools.org.in`
+3. **Label clearly as web-found / approximate:** Mark its `Block` cell as `<BLOCK> 🌐` in the table and add `Approx` next to its road distance/time.
+4. **Pass it directly to our LIVE website via `&add=`** so Mom sees it right inside the same list, map, route hero card, export, and print view!
+   - **Exact `&add=` format** (10 tilde `~`-separated fields; leave unknown fields empty while keeping the `~` separators):
+     `&add=NAME~UDISE~BLOCK~CAT~VILLAGE~KM~MIN~ROUTE~LOAD~LAT,LNG`
+   - Replace spaces with `+`. **NEVER** put spaces, line breaks, or parentheses `(` `)` inside the URL.
+   - Example `LOAD`: `145/4` (the site automatically computes PTR!).
+   - Cap at **10** `&add=` entries per URL.
+   - **Mixed example (verified + web-found):**
+     `[Open All Matched Schools on Map](https://amanr28.github.io/mom-schools/?udise=09220100203,09220111202&add=UPS+BAHADURGANJ~09220501201~BHAWAL+KHERA~UPS~Bahadurganj~12.4~28~Via+NH-30+Bareilly+Rd~145/4~27.8912,79.9345&sort=road)`
+   - **All web-found example (0 verified matches):**
+     `[Open Web-Found Schools on Map](https://amanr28.github.io/mom-schools/?add=UPS+BAHADURGANJ~09220501201~BHAWAL+KHERA~UPS~Bahadurganj~12.4~28~Via+NH-30+Bareilly+Rd~145/4~27.8912,79.9345&sort=road)`
+   - **NEVER put unmatched UDISE codes into `?udise=`** — always put them in `&add=`.
 
 ## Strict Link Formatting Rules (CRITICAL — prevents Chrome Google-search errors)
 
 1. **ALWAYS output links as clickable Markdown links `[Label](https://...)` on ONE single unbroken line.**
    - NEVER wrap a URL in backticks (`` ` ``).
    - NEVER paste raw unwrapped URLs across multiple lines.
-   - NEVER insert spaces or line breaks inside any URL.
-2. **MAX 15 UDISE codes in `?udise=...`:**
-   - **Whole / mostly one block (> 15 schools in one block):** Use the short block link instead!
+   - NEVER insert spaces, parentheses `(` `)`, or line breaks inside any URL.
+2. **MAX 15 UDISE codes in `?udise=...` (and MAX 10 `&add=` entries):**
+   - **Whole / mostly one block (> 15 schools in one block):** Use the short block link instead (and append any `&add=` entries if present):
      - `[Open All Kanth Schools Sorted by Distance](https://amanr28.github.io/mom-schools/?block=KANTH&sort=road)`
      - `[Open All Dadraul Schools Sorted by Distance](https://amanr28.github.io/mom-schools/?block=DADRAUL&sort=road)`
      - `[Open All Tilhar Schools Sorted by Distance](https://amanr28.github.io/mom-schools/?block=TILHAR&sort=road)`
-     - (You may append `&cat=COMP` or `&cat=UPS` if the user only wants one category.)
-   - **1 to 15 matched schools:** `[Open These X Schools on Map](https://amanr28.github.io/mom-schools/?udise=CODE1,CODE2&sort=road)` (replace `X` and codes; single school auto-opens its route card).
-   - **> 15 mixed matched schools across multiple blocks:** Link only the **Top 12 nearest** via `?udise=...&sort=road` and label it `[Open Top 12 Nearest Schools on Map](https://amanr28.github.io/mom-schools/?udise=CODE1,...&sort=road)`.
+     - (Optionally add `&cat=COMP` or `&cat=UPS`.)
+   - **1 to 15 matched verified schools:** `[Open These X Schools on Map](https://amanr28.github.io/mom-schools/?udise=CODE1,CODE2&sort=road)` (append `&add=...` for any web-found schools).
+   - **> 15 mixed matched verified schools across multiple blocks:** Link the **Top 12 nearest** via `?udise=...` (plus up to 3 `&add=` if present) and `&sort=road`.
 
 ## Allowed Web App URL Parameters (DO NOT INVENT OTHER NAMES)
 
-- Specific schools (max 15 codes): `?udise=CODE1,CODE2&sort=road`
-- Single school focus: `?udise=CODE1`
+- Specific verified schools (max 15 codes): `?udise=CODE1,CODE2&sort=road`
+- Single verified school focus: `?udise=CODE1`
+- Web-found unlisted schools (repeatable, max 10): `&add=NAME~UDISE~BLOCK~CAT~VILLAGE~KM~MIN~ROUTE~LOAD~LAT,LNG`
 - Block (`DADRAUL`, `KANTH`, `TILHAR`): `?block=KANTH` or `?block=DADRAUL,KANTH`
 - Category (`COMP` or `UPS`): `?cat=COMP` or `?cat=UPS`
 - Max road distance (km from Charkhambha): `?maxkm=15`
@@ -2573,27 +2875,49 @@ If a photo, message, or counseling sheet contains schools that do **NOT** appear
 - Max PTR (teacher load): `?maxptr=30`
 - Always include `&sort=road` so nearest schools appear first.
 
-## Response Template
+## Response Template (8-Column Table Matching Our Website!)
 
-1. **Top Pick (Sabse Best / Nearest):** 1–2 lines naming the easiest option from Charkhambha.
-2. **Ranked List of Verified Schools:** Short easy-to-scan cards (nearest first) with Road km, Time, Main Road, PTR/Safety, UDISE, and any warning.
-3. **Open on Map & Route:** ONE clean single-line clickable Markdown link + 1 short line ("Tap this link to see the exact schools on the map & main road route from Charkhambha").
-4. **Other Schools Not in Our Pre-Verified 3-Block List** *(only if any were present)*: List each with `Not in pre-verified list` + 1-tap Google Maps link.
-5. **Quick Tip:** 1 short tip (e.g., confirm vacancy type Primary vs Upper Primary for COMP schools, check exact gate on Google Maps).
+Whenever the user uploads a photo of a school list or asks to compare multiple schools, reply in this **exact clean structure**:
+
+1. **Top Pick (Sabse Best / Nearest):** 1–2 warm, simple lines naming the easiest option from Charkhambha (mention km, travel time, and main road).
+2. **Ranked Comparison Table (Nearest Road First):** Use this **exact 8-column Markdown table** matching the website's Export List view:
+
+| # | Block | School Name | Cat | UDISE | Road km / Time | Main Road Route | Load (PTR) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | TILHAR | **#65 UPS MOHANPUR** · Rudarpur | UPS | 09220812603 | **20.1 km** · ~46 min | [🧭 Via Kanth / Bareilly More Rd (SH-29) (2.2 km) → Bareilly Highway (NH-30) (13.5 km) → 3.6 km village road ↗](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=27.96095,79.79986&travelmode=driving) | 139/2 (69.5) |
+
+   - **Column formatting rules:**
+     - `#`: Rank `1, 2, 3…` sorted nearest road first.
+     - `Block`: `DADRAUL`, `KANTH`, `TILHAR` (for web-found unlisted schools: `<BLOCK> 🌐`).
+     - `School Name`: `**<Sl> <SCHOOL_NAME>** · <Village>` (for pre-verified use `#<Sl>`; for web-found omit `#`).
+     - `Cat`: `COMP`, `UPS`, `PS`, etc.
+     - `UDISE`: 11-digit code (or `—` if not found).
+     - `Road km / Time`: `**<RoadKm> km** · ~<Min> min` (for web-found add `Approx`, or `Check Maps` if distance unknown).
+     - `Main Road Route`: **Single-line clickable Google Maps Directions link** from Charkhambha using `destination=<Lat>,<Lon>` from the table (or `+`-encoded `SCHOOL+VILLAGE+Shahjahanpur+UP` if no coordinates exist). Keep link on ONE unbroken line!
+     - `Load (PTR)`: `<Stu>/<Tch> (<PTR>)` (or `—` if unknown).
+   - For very long whole-block sheets (> 20 schools), show the **Top 15 nearest** in the table and note the total count + link to view all on the live site.
+3. **Open on Live Map & Route:** ONE clean single-line clickable Markdown link combining `?udise=...` (or `?block=...`) and any `&add=...` web-found schools + `&sort=road`, followed by 1 short line ("Tap this link to open these exact schools on the map with routes from Charkhambha").
+4. **Warnings & Safety Notes:** Concise bullets covering:
+   - Wall / Girls Toilet / Drinking Water highlights for the top picks.
+   - Any `Note` (sheet vs UDISE+ category mismatch) or `Pin=approx` warnings (`"Confirm exact gate on Google Maps"`).
+   - If any `🌐` web-found schools were included, add 1 line noting their distance/pin is from live web search and should be verified on Google Maps.
 
 ## Complete 197-School Data Table (Charkhambha Start)
 
-Columns: `Block|Sl|School|UDISE|Cat|Village|CRC|RoadKm|Min|MainRoad|Stu|Tch|PTR|Wall|GToilet|Water|Pin|Note`
+Columns: `Block|Sl|School|UDISE|Cat|Village|CRC|RoadKm|Min|MainRoad|Stu|Tch|PTR|Wall|GToilet|Water|Pin|Lat|Lon|Note`
 - `Pin=ok` means `verified_village` or `web_verified_village`; `Pin=approx` means `cluster_approx` or `needs_review` (warn user to confirm exact gate on Google Maps).
+- `Lat` and `Lon` are verified coordinates for building exact Google Maps links (`destination=<Lat>,<Lon>`).
 
 ```text
-Block|Sl|School|UDISE|Cat|Village|CRC|RoadKm|Min|MainRoad|Stu|Tch|PTR|Wall|GToilet|Water|Pin|Note
+Block|Sl|School|UDISE|Cat|Village|CRC|RoadKm|Min|MainRoad|Stu|Tch|PTR|Wall|GToilet|Water|Pin|Lat|Lon|Note
 """
 
     rows = []
     for s in sorted(schools, key=lambda x: (x["block_name"], int(x["sl_no"]))):
         pin = "ok" if s.get("coord_precision") in ("verified_village", "web_verified_village") else "approx"
         note = udise_mismatch_note(s)
+        lat_str = f"{float(s['lat']):.5f}" if s.get("lat") is not None else ""
+        lon_str = f"{float(s['lon']):.5f}" if s.get("lon") is not None else ""
         rows.append("|".join([
             _cell(s.get("block_name")),
             _cell(s.get("sl_no")),
@@ -2612,6 +2936,8 @@ Block|Sl|School|UDISE|Cat|Village|CRC|RoadKm|Min|MainRoad|Stu|Tch|PTR|Wall|GToil
             _cell(s.get("girls_toilets")),
             _cell(bool_yn(s.get("drinking_water"))),
             pin,
+            lat_str,
+            lon_str,
             _cell(note),
         ]))
 
