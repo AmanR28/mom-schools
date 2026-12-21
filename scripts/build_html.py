@@ -4,7 +4,9 @@
      with precomputed real road routes from Charkhambha, Shahjahanpur,
      direct list export (no checkboxes), and URL query-parameter deep-link filters.
   2. data/schools_enriched.csv — flat spreadsheet export of all enriched fields.
-  3. gemini_setup/schools_knowledge_for_gemini.csv — clean CSV knowledge base for Gemini Gem / NotebookLM.
+  3. gemini_setup/schools_knowledge_for_gemini.csv — clean CSV knowledge base for Gemini Skill / Notebook.
+  4. gemini_setup/mom-school-transfer-helper/references/schools_knowledge_for_gemini.csv +
+     gemini_setup/mom-school-transfer-helper.zip — ready-to-upload Gemini Skill package.
 
 Covers Dadraul (65), Kanth (64), and Tilhar (68) = 197 govt. schools in Shahjahanpur, UP.
 Uses Python 3 stdlib only.
@@ -15,6 +17,8 @@ from __future__ import annotations
 import csv
 import json
 import re
+import shutil
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +26,10 @@ ENRICHED_JSON = ROOT / "data" / "schools_enriched.json"
 ROUTES_CACHE_JSON = ROOT / "data" / "routes_charkhambha_cache.json"
 ENRICHED_CSV = ROOT / "data" / "schools_enriched.csv"
 GEMINI_CSV = ROOT / "gemini_setup" / "schools_knowledge_for_gemini.csv"
+GEMINI_SKILL_DIR = ROOT / "gemini_setup" / "mom-school-transfer-helper"
+GEMINI_SKILL_MD = GEMINI_SKILL_DIR / "SKILL.md"
+GEMINI_SKILL_CSV = GEMINI_SKILL_DIR / "references" / "schools_knowledge_for_gemini.csv"
+GEMINI_SKILL_ZIP = ROOT / "gemini_setup" / "mom-school-transfer-helper.zip"
 OUTPUT_HTML = ROOT / "index.html"
 
 HOME_LAT = 27.8586
@@ -2436,6 +2444,14 @@ def main() -> int:
                 "Lon": s.get("lon"),
             })
 
+    # 2b. Keep unpacked Gemini Skill CSV synced and package 1-click uploadable ZIP
+    GEMINI_SKILL_CSV.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(GEMINI_CSV, GEMINI_SKILL_CSV)
+    if GEMINI_SKILL_MD.exists():
+        with zipfile.ZipFile(GEMINI_SKILL_ZIP, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.write(GEMINI_SKILL_MD, arcname="SKILL.md")
+            zf.write(GEMINI_SKILL_CSV, arcname="references/schools_knowledge_for_gemini.csv")
+
     # 3. Embed schools + compact route polylines safely inside index.html
     embedded_schools = json.dumps(schools, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     embedded_routes = json.dumps(compact_routes, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -2451,6 +2467,8 @@ def main() -> int:
 
     print(f"Wrote {ENRICHED_CSV} ({len(schools)} rows)")
     print(f"Wrote {GEMINI_CSV} ({len(schools)} rows)")
+    if GEMINI_SKILL_MD.exists():
+        print(f"Wrote {GEMINI_SKILL_ZIP} ({GEMINI_SKILL_ZIP.stat().st_size:,} bytes)")
     print(f"Wrote {OUTPUT_HTML} ({len(html):,} bytes)")
     return 0
 

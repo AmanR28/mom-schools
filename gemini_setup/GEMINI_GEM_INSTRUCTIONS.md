@@ -1,10 +1,9 @@
-# Gemini Gem Instructions — Mom's Shahjahanpur School Transfer Helper
+# Gemini Skill / Manual Instructions — Mom's Shahjahanpur School Transfer Helper
 
-> **How to use this file:**
-> 1. The live GitHub Pages URL (`https://amanr28.github.io/mom-schools`) is already filled in below — ready to paste! (Or grab the raw prompt without markdown fences from [`gem_prompt_ready.txt`](gem_prompt_ready.txt).)
-> 2. In **Google Gemini** (`gemini.google.com` → **Explore Gems** → **New Gem**), paste the entire prompt inside the box below into **Instructions**.
-> 3. Under **Knowledge**, upload **`schools_knowledge_for_gemini.csv`** (from this same `gemini_setup/` folder).
-> 4. Save the Gem and share it via Google Drive / Share icon (or pin it on Mom's phone home screen) so she can just tap → take a photo → get instant advice + 1 clickable map link!
+> **Recommended (Dec 2026 — Gems were replaced by Skills):**
+> - **1-Click Upload:** Open `gemini.google.com` → **`... More`** or **Settings (`⚙`)** → **Customize → Skills → Add skill → Upload** → choose **[`mom-school-transfer-helper.zip`](mom-school-transfer-helper.zip)**! It already bundles `SKILL.md` + `references/schools_knowledge_for_gemini.csv` (all 197 schools + live GitHub Pages URL).
+> - **Manual Setup or Notebook Backup:** If you prefer pasting manually into **Skills → Create skill** or **Notebooks → Configure → Custom**, use the prompt below (or raw text from [`gem_prompt_ready.txt`](gem_prompt_ready.txt)) and upload **`schools_knowledge_for_gemini.csv`**.
+> - **Share with Mom:** On the **Skills** page, click **`⋮` → Share skill** → add Mom's Gmail with **View** permission. She can then snap a photo right in her Gemini mobile app (auto-triggers or type `@mom-school-transfer-helper`) and get 1 clickable map link!
 
 ---
 
