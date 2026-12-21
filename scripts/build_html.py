@@ -889,13 +889,35 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       .modal-backdrop { padding: 8px; }
     }
 
+    .print-sheet { display: none; }
+    .route-gmaps-link { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+    .route-gmaps-link:hover { text-decoration: underline; }
+    .card-route-line:hover { background: #dbeafe; text-decoration: underline; }
     @media print {
-      .topbar, .sidebar, .map-pane, .mobile-tabs, .detail-drawer, .drawer-backdrop,
-      .modal-foot, .no-print, .toast { display: none !important; }
-      .modal-backdrop { display: none !important; }
-      .modal-backdrop.open { position: static; background: #fff; padding: 0; display: block !important; }
-      .modal { max-height: none; box-shadow: none; max-width: none; border-radius: 0; }
-      .modal-body { overflow: visible; padding: 0; }
+      @page { margin: 10mm; }
+      html, body {
+        height: auto !important;
+        width: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+      }
+      body > *:not(#printSheet) { display: none !important; }
+      #printSheet { display: block !important; color: #0f172a; font-family: inherit; }
+      #printSheet h1 { margin: 0 0 4px; font-size: 15pt; color: #0f172a; }
+      #printSheet .ps-meta { font-size: 9.5pt; color: #475569; margin-bottom: 10px; }
+      #printSheet table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+      #printSheet thead { display: table-header-group; }
+      #printSheet tr { page-break-inside: avoid; break-inside: avoid; }
+      #printSheet th, #printSheet td {
+        border: 1px solid #cbd5e1; padding: 5px 6px; text-align: left; vertical-align: top;
+      }
+      #printSheet th {
+        background: #f1f5f9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-weight: 800;
+      }
+      #printSheet a { color: #1d4ed8; text-decoration: underline; }
     }
   </style>
 </head>
@@ -1095,6 +1117,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-emerald btn-sm" id="btnSavedWa">💬 WhatsApp</button>
           <button class="btn btn-primary btn-sm" id="btnSavedCsv">📊 Download CSV</button>
+          <button class="btn btn-sm" id="btnSavedPrint">🖨 Print</button>
           <button class="btn btn-sm" data-close="savedModal">Close</button>
         </div>
       </div>
@@ -1134,6 +1157,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   <script id="schools-data" type="application/json">__SCHOOLS_JSON__</script>
   <script id="routes-data" type="application/json">__ROUTES_JSON__</script>
+  <div id="printSheet" class="print-sheet"></div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
   (() => {
@@ -1849,7 +1874,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               </div>
             </div>
 
-            <div class="card-route-line">🛣 ${esc(s._corridor)}</div>
+            <a class="card-route-line" href="${gmapsDirUrl(s)}" target="_blank" rel="noopener" title="Open this route in Google Maps">🛣 ${esc(s._corridor)} <span style="font-size:10.5px;opacity:.85;">↗ Maps</span></a>
 
             <div class="card-metrics">
               <span class="metric-pill">👥 ${s.total_students ?? "—"}</span>
@@ -1870,8 +1895,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       box.querySelectorAll(".school-card").forEach(card => {
         card.addEventListener("click", e => {
-          if (e.target.closest("button")) return;
+          if (e.target.closest("button, a")) return;
           selectSchool(card.dataset.udise, true);
+        });
+      });
+      box.querySelectorAll("a.card-route-line").forEach(link => {
+        link.addEventListener("click", () => {
+          selectSchool(link.closest(".school-card").dataset.udise, false);
         });
       });
       box.querySelectorAll("[data-save-u]").forEach(btn => {
@@ -2163,6 +2193,40 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       return lines.join("\n");
     }
 
+    function populatePrintSheet(title, subtitle, items) {
+      const sheet = document.getElementById("printSheet");
+      sheet.innerHTML = `
+        <h1>${esc(title)}</h1>
+        <div class="ps-meta">${esc(subtitle)} · From: ${esc(HOME.label)} · Total: ${items.length} school${items.length === 1 ? "" : "s"} · Printed: ${new Date().toLocaleDateString()}</div>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Block</th><th>School Name</th><th>Cat</th><th>UDISE</th><th>Road km / Time</th><th>Main Road Route (Google Maps Link)</th><th>Load (PTR)</th></tr>
+          </thead>
+          <tbody>
+            ${items.map((s, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${esc(s.block_name)}</td>
+                <td><b>#${s.sl_no} ${esc(s.school_name)}</b><br><small>${esc(s.village)}</small></td>
+                <td>${esc(s.category)}</td>
+                <td>${esc(s.udise_code)}</td>
+                <td><b>${s._roadKm.toFixed(1)} km</b><br><small>~${s._mins} min</small></td>
+                <td><a href="${gmapsDirUrl(s)}" target="_blank" rel="noopener">${esc(s._corridor)}</a></td>
+                <td>${s.total_students ?? "—"}/${s.total_teachers ?? "—"} (${s.student_teacher_ratio ?? "—"})</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    window.addEventListener("beforeprint", () => {
+      if (document.getElementById("savedModal").classList.contains("open")) {
+        populatePrintSheet("Saved Schools Shortlist", "Saved / Preferred Schools", getSavedItems());
+      } else {
+        populatePrintSheet("Shahjahanpur School Transfer List", activeFilterSummary(), getFilteredSorted());
+      }
+    });
+
     function openExportModal() {
       const items = getFilteredSorted();
       const summary = activeFilterSummary();
@@ -2198,21 +2262,31 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <tr>
                   <td>${i + 1}</td>
                   <td><span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span></td>
-                  <td><b>#${s.sl_no} ${esc(s.school_name)}</b><br><small>${esc(s.village)}</small></td>
+                  <td><a href="#" data-exp-focus="${s.udise_code}" style="color:var(--text);font-weight:700;" title="Show route on map">#${s.sl_no} ${esc(s.school_name)}</a><br><small>${esc(s.village)}</small></td>
                   <td>${s.category}</td>
                   <td><code>${s.udise_code}</code></td>
                   <td><b style="color:var(--rose);">${s._roadKm.toFixed(1)} km</b><br><small>~${s._mins} min</small></td>
-                  <td style="font-size:11.5px;">${esc(s._corridor)}</td>
+                  <td style="font-size:11.5px;"><a class="route-gmaps-link" href="${gmapsDirUrl(s)}" target="_blank" rel="noopener" title="Open this route in Google Maps">🧭 ${esc(s._corridor)} ↗</a></td>
                   <td>${s.total_students ?? "—"}/${s.total_teachers ?? "—"} (${s.student_teacher_ratio ?? "—"})</td>
                 </tr>`).join("")}
             </tbody>
           </table>
         </div>
       `;
+      document.querySelectorAll("[data-exp-focus]").forEach(a => {
+        a.onclick = e => {
+          e.preventDefault();
+          closeModal("exportModal");
+          selectSchool(a.dataset.expFocus, true);
+        };
+      });
       openModal("exportModal");
       document.getElementById("btnExpDoWa").onclick = () => copyText(buildWhatsAppList(`Shahjahanpur Schools (${summary})`, items), `Copied ${items.length} schools for WhatsApp!`);
       document.getElementById("btnExpDoCsv").onclick = () => exportCsv(items, "shahjahanpur_schools_list.csv");
-      document.getElementById("btnExpDoPrint").onclick = () => window.print();
+      document.getElementById("btnExpDoPrint").onclick = () => {
+        populatePrintSheet("Shahjahanpur School Transfer List", summary, items);
+        window.print();
+      };
     }
 
     function getSavedItems() {
@@ -2232,7 +2306,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                   <td><input type="number" min="1" max="197" value="${s._rev.priority ?? ""}" data-sprio="${s.udise_code}" style="width:50px;padding:4px;border:1px solid var(--border-strong);border-radius:6px;" placeholder="—" /></td>
                   <td><span class="blk-tag ${s.block_name}">${esc(s.block_name)}</span> <b>#${s.sl_no} ${esc(s.school_name)}</b><br><small>${s.category} · ${s.udise_code}</small></td>
                   <td><b style="color:var(--rose);">${s._roadKm.toFixed(1)} km</b><br><small>~${s._mins} min</small></td>
-                  <td style="font-size:11.5px;">${esc(s._corridor)}</td>
+                  <td style="font-size:11.5px;"><a class="route-gmaps-link" href="${gmapsDirUrl(s)}" target="_blank" rel="noopener" title="Open this route in Google Maps">🧭 ${esc(s._corridor)} ↗</a></td>
                   <td>${esc(s._rev.note || "—")}</td>
                 </tr>`).join("")}
             </tbody>
@@ -2355,6 +2429,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const it = getSavedItems();
       if (!it.length) return toast("No saved schools yet");
       exportCsv(it, "my_saved_shahjahanpur_schools.csv");
+    };
+    document.getElementById("btnSavedPrint").onclick = () => {
+      const it = getSavedItems();
+      if (!it.length) return toast("No saved schools yet");
+      populatePrintSheet("Saved Schools Shortlist", "Saved / Preferred Schools", it);
+      window.print();
     };
     document.getElementById("btnBackupJson").onclick = () => {
       downloadFile("shahjahanpur_schools_notes_backup.json", JSON.stringify({ home: HOME, reviews: state.reviews }, null, 2), "application/json");
