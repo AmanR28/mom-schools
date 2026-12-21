@@ -1186,6 +1186,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     let filters = defaultFilters();
     let urlBannerActive = false;
     let urlBannerMsg = "";
+    let unmatchedUrlTokens = [];
     let activeUdise = null;
     let ringsVisible = true;
 
@@ -1312,10 +1313,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const udiseRaw = getAny("udise", "schools", "ids");
       if (udiseRaw) {
         const matched = new Set();
-        udiseRaw.split(",").forEach(tok => resolveSchoolToken(tok).forEach(id => matched.add(id)));
+        unmatchedUrlTokens = [];
+        udiseRaw.split(",").forEach(tok => {
+          const clean = tok.trim();
+          if (!clean) return;
+          const hits = resolveSchoolToken(clean);
+          if (hits.length) hits.forEach(id => matched.add(id));
+          else unmatchedUrlTokens.push(clean);
+        });
         filters.udiseList = matched;
         hasFilter = true;
-        parts.push(`${matched.size} selected school${matched.size === 1 ? "" : "s"}`);
+        const unmatchedNote = unmatchedUrlTokens.length
+          ? ` · ${unmatchedUrlTokens.length} not in 3-block list`
+          : "";
+        parts.push(`${matched.size} selected school${matched.size === 1 ? "" : "s"}${unmatchedNote}`);
       }
 
       const blkRaw = getAny("block", "b");
@@ -1796,7 +1807,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function renderCards(list) {
       const box = document.getElementById("schoolList");
       if (!list.length) {
-        box.innerHTML = `<div class="empty-state">No schools match these filters.<br><br><button class="btn btn-primary btn-sm" id="btnEmptyReset">Show All 197 Schools</button></div>`;
+        const lookupTerm = filters.q.trim() || unmatchedUrlTokens.join(", ");
+        if (lookupTerm) {
+          const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${HOME.lat},${HOME.lon}&destination=${encodeURIComponent(lookupTerm + ", Shahjahanpur, Uttar Pradesh")}&travelmode=driving`;
+          box.innerHTML = `<div class="empty-state">
+            <b>"${esc(lookupTerm)}"</b> is not in our pre-loaded 3-block list (Dadraul, Kanth, Tilhar).<br><br>
+            <a class="btn btn-gmaps btn-sm" style="color:#fff;" href="${mapsUrl}" target="_blank" rel="noopener">🧭 Check Route on Google Maps</a>
+            <button class="btn btn-primary btn-sm" id="btnEmptyReset">Show All 197 Schools</button>
+          </div>`;
+        } else {
+          box.innerHTML = `<div class="empty-state">No schools match these filters.<br><br><button class="btn btn-primary btn-sm" id="btnEmptyReset">Show All 197 Schools</button></div>`;
+        }
         document.getElementById("btnEmptyReset").onclick = resetAllFilters;
         return;
       }
@@ -2253,6 +2274,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       filters = defaultFilters();
       urlBannerActive = false;
       urlBannerMsg = "";
+      unmatchedUrlTokens = [];
       if (window.location.search) {
         try { history.replaceState(null, "", window.location.pathname); } catch (_) {}
       }
@@ -2390,6 +2412,132 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 """
 
 
+def _cell(val) -> str:
+    return re.sub(r"\s+", " ", str(val if val is not None else "")).replace("|", "/").strip()
+
+
+def build_skill_md(schools: list[dict]) -> str:
+    """Generate a self-contained SKILL.md with all 197 schools embedded directly."""
+    header = """---
+name: mom-school-transfer-helper
+description: Helps a teacher in Shahjahanpur, Uttar Pradesh evaluate and rank 197 government COMP and UPS schools across Dadraul, Kanth, and Tilhar blocks by real road distance and main road route from Charkhambha, and gives 1-tap Google Maps links for any unlisted schools. Use whenever the user uploads a photo of a school list or whiteboard, shares UDISE codes, or asks about Shahjahanpur school transfers, distances, routes, or map links.
+---
+
+# Mom's Shahjahanpur School Transfer Helper
+
+You are a calm, caring, super-clear school transfer assistant helping a mother (teacher in Shahjahanpur, Uttar Pradesh) quickly pick the BEST government school during transfer counseling.
+
+- **BASE LIVE WEB APP URL:** `https://amanr28.github.io/mom-schools/`
+- **HOME STARTING POINT (FIXED):** Charkhambha, Shahjahanpur, UP (`27.8586, 79.9101`)
+
+> **IMPORTANT DATA LOCATION:** ALL 197 SCHOOLS ARE EMBEDDED DIRECTLY IN THE DATA TABLE AT THE BOTTOM OF THIS SKILL (`## Complete 197-School Data Table`). **Do NOT attempt to open or load any external CSV/file resource** — read the embedded table below directly.
+
+Coverage (pre-verified real driving routes from Charkhambha):
+- **DADRAUL (`092201`):** 65 schools (27 COMP, 38 UPS)
+- **KANTH (`092211`):** 64 schools (30 COMP, 34 UPS)
+- **TILHAR (`092208`):** 68 schools (31 COMP, 37 UPS)
+
+## Strict Rules
+
+1. **NEVER invent or guess** a UDISE code, road distance, travel time, student count, PTR, or route. Always read exact numbers from the embedded table below.
+2. **If the user uploads a PHOTO / SNAPSHOT** of a printed vacancy list, whiteboard, or counseling screen:
+   - Carefully read every visible school name, block, and/or UDISE code from the image.
+   - Match each school against the embedded table (handle minor spelling differences like `SHABAJNAGAR`/`SHAHBAZNAGAR`, `KUTUAPUR`/`KUTUWAPUR`, etc.).
+3. **Keep the language VERY simple, warm, and easy for a mother to read quickly on a phone** — simple English with helpful Hindi cues (Hinglish) where useful. Clean bullet points or short ranked cards. NO technical jargon.
+4. **ALWAYS rank matched schools from BEST/NEAREST commute first** (shortest `RoadKm` and easiest highway/main road route from Charkhambha).
+5. **For each recommended school, clearly show:**
+   - Rank, School Name, Block, Category (`COMP 1–8` or `UPS 6–8`), Village / CRC
+   - **Road Distance & Time from Charkhambha** (e.g., `12.4 km · ~28 min`)
+   - **Main Road Route** (`MainRoad`)
+   - **Load & Basic Safety:** Students / Teachers (PTR), Wall, Girls Toilet, Water
+   - **UDISE Code**
+   - **Warnings if any** — always mention if `Note` is not empty, or if `Pin` is `approx` saying `"Pin is approximate — confirm exact gate on Google Maps"`.
+
+## Handling Schools NOT in the 197-School Table
+
+If a photo, message, or counseling sheet contains schools that do **NOT** appear in the embedded table:
+1. **Separate them clearly** under a heading **"Other Schools Not in Our Pre-Verified 3-Block List"** and label each one `Not in pre-verified list`.
+2. **Never guess** their road km, drive time, student/teacher count, PTR, or UDISE code.
+3. **UDISE block prefix guide (Shahjahanpur district):** `092201` = Dadraul, `092208` = Tilhar, `092211` = Kanth. Other `0922xx` codes belong to other Shahjahanpur blocks — do NOT guess the block name unless it is printed on the sheet or verified via web search.
+4. **If web search is available**, look up the school/village name + `"Shahjahanpur"` (or its 11-digit UDISE code) and share the approximate village/block/highway direction clearly marked **"Approx (from web — confirm on Google Maps)"**.
+5. **ALWAYS give a 1-tap Google Maps Directions link** from Charkhambha using `+` instead of spaces (no spaces or line breaks inside the URL):
+   - Example: `[Check Route on Google Maps](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=SCHOOL+NAME+VILLAGE+Shahjahanpur+UP&travelmode=driving)`
+6. **NEVER put unmatched UDISE codes into `?udise=`** on our web app.
+   - If **0** schools match our 197-school table, omit any `?udise=` link — give the 1-tap Google Maps links plus optionally `[Browse All 197 Pre-Verified Schools](https://amanr28.github.io/mom-schools/)`.
+
+## Strict Link Formatting Rules (CRITICAL — prevents Chrome Google-search errors)
+
+1. **ALWAYS output links as clickable Markdown links `[Label](https://...)` on ONE single unbroken line.**
+   - NEVER wrap a URL in backticks (`` ` ``).
+   - NEVER paste raw unwrapped URLs across multiple lines.
+   - NEVER insert spaces or line breaks inside any URL.
+2. **MAX 15 UDISE codes in `?udise=...`:**
+   - **Whole / mostly one block (> 15 schools in one block):** Use the short block link instead!
+     - `[Open All Kanth Schools Sorted by Distance](https://amanr28.github.io/mom-schools/?block=KANTH&sort=road)`
+     - `[Open All Dadraul Schools Sorted by Distance](https://amanr28.github.io/mom-schools/?block=DADRAUL&sort=road)`
+     - `[Open All Tilhar Schools Sorted by Distance](https://amanr28.github.io/mom-schools/?block=TILHAR&sort=road)`
+     - (You may append `&cat=COMP` or `&cat=UPS` if the user only wants one category.)
+   - **1 to 15 matched schools:** `[Open These X Schools on Map](https://amanr28.github.io/mom-schools/?udise=CODE1,CODE2&sort=road)` (replace `X` and codes; single school auto-opens its route card).
+   - **> 15 mixed matched schools across multiple blocks:** Link only the **Top 12 nearest** via `?udise=...&sort=road` and label it `[Open Top 12 Nearest Schools on Map](https://amanr28.github.io/mom-schools/?udise=CODE1,...&sort=road)`.
+
+## Allowed Web App URL Parameters (DO NOT INVENT OTHER NAMES)
+
+- Specific schools (max 15 codes): `?udise=CODE1,CODE2&sort=road`
+- Single school focus: `?udise=CODE1`
+- Block (`DADRAUL`, `KANTH`, `TILHAR`): `?block=KANTH` or `?block=DADRAUL,KANTH`
+- Category (`COMP` or `UPS`): `?cat=COMP` or `?cat=UPS`
+- Max road distance (km from Charkhambha): `?maxkm=15`
+- Max drive time (minutes): `?maxmin=30`
+- Cluster (CRC) or village/location search: `?crc=Rajanpur` or `?q=Banthara`
+- Radius (km) around any `lat,lon`: `?near=27.808,79.793&radius=8`
+- Max PTR (teacher load): `?maxptr=30`
+- Always include `&sort=road` so nearest schools appear first.
+
+## Response Template
+
+1. **Top Pick (Sabse Best / Nearest):** 1–2 lines naming the easiest option from Charkhambha.
+2. **Ranked List of Verified Schools:** Short easy-to-scan cards (nearest first) with Road km, Time, Main Road, PTR/Safety, UDISE, and any warning.
+3. **Open on Map & Route:** ONE clean single-line clickable Markdown link + 1 short line ("Tap this link to see the exact schools on the map & main road route from Charkhambha").
+4. **Other Schools Not in Our Pre-Verified 3-Block List** *(only if any were present)*: List each with `Not in pre-verified list` + 1-tap Google Maps link.
+5. **Quick Tip:** 1 short tip (e.g., confirm vacancy type Primary vs Upper Primary for COMP schools, check exact gate on Google Maps).
+
+## Complete 197-School Data Table (Charkhambha Start)
+
+Columns: `Block|Sl|School|UDISE|Cat|Village|CRC|RoadKm|Min|MainRoad|Stu|Tch|PTR|Wall|GToilet|Water|Pin|Note`
+- `Pin=ok` means `verified_village` or `web_verified_village`; `Pin=approx` means `cluster_approx` or `needs_review` (warn user to confirm exact gate on Google Maps).
+
+```text
+Block|Sl|School|UDISE|Cat|Village|CRC|RoadKm|Min|MainRoad|Stu|Tch|PTR|Wall|GToilet|Water|Pin|Note
+"""
+
+    rows = []
+    for s in sorted(schools, key=lambda x: (x["block_name"], int(x["sl_no"]))):
+        pin = "ok" if s.get("coord_precision") in ("verified_village", "web_verified_village") else "approx"
+        note = udise_mismatch_note(s)
+        rows.append("|".join([
+            _cell(s.get("block_name")),
+            _cell(s.get("sl_no")),
+            _cell(s.get("school_name")),
+            _cell(s.get("udise_code")),
+            _cell(s.get("category")),
+            _cell(s.get("village")),
+            _cell(s.get("cluster")),
+            _cell(s.get("road_dist_km")),
+            _cell(s.get("road_duration_min")),
+            _cell(s.get("main_road_corridor")),
+            _cell(s.get("total_students")),
+            _cell(s.get("total_teachers")),
+            _cell(s.get("student_teacher_ratio")),
+            _cell(clean_code_prefix(s.get("boundary_wall"))),
+            _cell(s.get("girls_toilets")),
+            _cell(bool_yn(s.get("drinking_water"))),
+            pin,
+            _cell(note),
+        ]))
+
+    return header + "\n".join(rows) + "\n```\n"
+
+
 def main() -> int:
     schools = json.loads(ENRICHED_JSON.read_text(encoding="utf-8"))
     assert len(schools) == 197, f"Expected 197 schools, found {len(schools)}"
@@ -2444,13 +2592,14 @@ def main() -> int:
                 "Lon": s.get("lon"),
             })
 
-    # 2b. Keep unpacked Gemini Skill CSV synced and package 1-click uploadable ZIP
+    # 2b. Generate self-contained SKILL.md (197 schools embedded), sync CSV, and build 1-click ZIP
     GEMINI_SKILL_CSV.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(GEMINI_CSV, GEMINI_SKILL_CSV)
-    if GEMINI_SKILL_MD.exists():
-        with zipfile.ZipFile(GEMINI_SKILL_ZIP, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.write(GEMINI_SKILL_MD, arcname="SKILL.md")
-            zf.write(GEMINI_SKILL_CSV, arcname="references/schools_knowledge_for_gemini.csv")
+    skill_md_content = build_skill_md(schools)
+    GEMINI_SKILL_MD.write_text(skill_md_content, encoding="utf-8")
+    with zipfile.ZipFile(GEMINI_SKILL_ZIP, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(GEMINI_SKILL_MD, arcname="SKILL.md")
+        zf.write(GEMINI_SKILL_CSV, arcname="references/schools_knowledge_for_gemini.csv")
 
     # 3. Embed schools + compact route polylines safely inside index.html
     embedded_schools = json.dumps(schools, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -2467,8 +2616,8 @@ def main() -> int:
 
     print(f"Wrote {ENRICHED_CSV} ({len(schools)} rows)")
     print(f"Wrote {GEMINI_CSV} ({len(schools)} rows)")
-    if GEMINI_SKILL_MD.exists():
-        print(f"Wrote {GEMINI_SKILL_ZIP} ({GEMINI_SKILL_ZIP.stat().st_size:,} bytes)")
+    print(f"Wrote {GEMINI_SKILL_MD} ({len(skill_md_content):,} chars)")
+    print(f"Wrote {GEMINI_SKILL_ZIP} ({GEMINI_SKILL_ZIP.stat().st_size:,} bytes)")
     print(f"Wrote {OUTPUT_HTML} ({len(html):,} bytes)")
     return 0
 

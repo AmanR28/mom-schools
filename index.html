@@ -1102,6 +1102,7 @@
     let filters = defaultFilters();
     let urlBannerActive = false;
     let urlBannerMsg = "";
+    let unmatchedUrlTokens = [];
     let activeUdise = null;
     let ringsVisible = true;
 
@@ -1228,10 +1229,20 @@
       const udiseRaw = getAny("udise", "schools", "ids");
       if (udiseRaw) {
         const matched = new Set();
-        udiseRaw.split(",").forEach(tok => resolveSchoolToken(tok).forEach(id => matched.add(id)));
+        unmatchedUrlTokens = [];
+        udiseRaw.split(",").forEach(tok => {
+          const clean = tok.trim();
+          if (!clean) return;
+          const hits = resolveSchoolToken(clean);
+          if (hits.length) hits.forEach(id => matched.add(id));
+          else unmatchedUrlTokens.push(clean);
+        });
         filters.udiseList = matched;
         hasFilter = true;
-        parts.push(`${matched.size} selected school${matched.size === 1 ? "" : "s"}`);
+        const unmatchedNote = unmatchedUrlTokens.length
+          ? ` · ${unmatchedUrlTokens.length} not in 3-block list`
+          : "";
+        parts.push(`${matched.size} selected school${matched.size === 1 ? "" : "s"}${unmatchedNote}`);
       }
 
       const blkRaw = getAny("block", "b");
@@ -1712,7 +1723,17 @@
     function renderCards(list) {
       const box = document.getElementById("schoolList");
       if (!list.length) {
-        box.innerHTML = `<div class="empty-state">No schools match these filters.<br><br><button class="btn btn-primary btn-sm" id="btnEmptyReset">Show All 197 Schools</button></div>`;
+        const lookupTerm = filters.q.trim() || unmatchedUrlTokens.join(", ");
+        if (lookupTerm) {
+          const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${HOME.lat},${HOME.lon}&destination=${encodeURIComponent(lookupTerm + ", Shahjahanpur, Uttar Pradesh")}&travelmode=driving`;
+          box.innerHTML = `<div class="empty-state">
+            <b>"${esc(lookupTerm)}"</b> is not in our pre-loaded 3-block list (Dadraul, Kanth, Tilhar).<br><br>
+            <a class="btn btn-gmaps btn-sm" style="color:#fff;" href="${mapsUrl}" target="_blank" rel="noopener">🧭 Check Route on Google Maps</a>
+            <button class="btn btn-primary btn-sm" id="btnEmptyReset">Show All 197 Schools</button>
+          </div>`;
+        } else {
+          box.innerHTML = `<div class="empty-state">No schools match these filters.<br><br><button class="btn btn-primary btn-sm" id="btnEmptyReset">Show All 197 Schools</button></div>`;
+        }
         document.getElementById("btnEmptyReset").onclick = resetAllFilters;
         return;
       }
@@ -2169,6 +2190,7 @@
       filters = defaultFilters();
       urlBannerActive = false;
       urlBannerMsg = "";
+      unmatchedUrlTokens = [];
       if (window.location.search) {
         try { history.replaceState(null, "", window.location.pathname); } catch (_) {}
       }

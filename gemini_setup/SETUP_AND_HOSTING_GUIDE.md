@@ -28,11 +28,12 @@ Because `index.html` is a **100% self-contained single file** (all 197 schools +
 > **Update (Dec 2026):** Google retired **Gems** on personal accounts on **December 17, 2026** and replaced them with **Skills**. Skills support full multi-turn chats, live camera photo uploads inside any chat, and automatic triggering.
 
 1. Your live site URL is already ready: **`https://amanr28.github.io/mom-schools/`**
-2. **Fastest Setup — 1-Click ZIP Upload:**
+2. **Fastest Setup — 1-Click ZIP Upload (100% Self-Contained):**
    - Open **[gemini.google.com](https://gemini.google.com)** → click **`... More`** or **Settings (`⚙`)** at the bottom-left → **Customize → Skills**.
    - Click **Add skill → Upload** (or **Upload skill**).
-   - Select **`gemini_setup/mom-school-transfer-helper.zip`** (it already contains `SKILL.md` + `references/schools_knowledge_for_gemini.csv` with all 197 schools and the live GitHub Pages URL).
+   - Select **`gemini_setup/mom-school-transfer-helper.zip`** (all **197 schools are embedded directly inside `SKILL.md`**, so Gemini mobile never fails trying to load an external CSV resource; `references/schools_knowledge_for_gemini.csv` is also bundled). You can also upload `gemini_setup/mom-school-transfer-helper/SKILL.md` standalone.
    - Review the parsed name (`mom-school-transfer-helper`) and description, then click **Create / Save**.
+   - *Built-in safeguards:* Clickable single-line Markdown links (max 15 UDISE codes in `?udise=`; whole-block photos use short `?block=KANTH&sort=road` links), plus automatic **1-tap Google Maps Directions fallback links** from Charkhambha for any unlisted school (both in Gemini and on the live web app!).
 3. **Manual Paste Fallback (if Upload isn't shown):**
    - Click **Create skill** (manual setup).
    - Name: `mom-school-transfer-helper`
