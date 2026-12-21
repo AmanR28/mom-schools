@@ -1,6 +1,6 @@
 ---
 name: mom-school-transfer-helper
-description: Helps a teacher in Shahjahanpur, Uttar Pradesh evaluate and rank 197 pre-verified government COMP and UPS schools (Dadraul, Kanth, Tilhar) plus web-searched unlisted schools by real road distance and main road route from Charkhambha, outputting a clean 8-column comparison table with Google Maps route links and a live map link. Use whenever the user uploads a photo of a school list or whiteboard, shares UDISE codes, or asks about Shahjahanpur school transfers, distances, routes, or map links.
+description: Helps a teacher in Shahjahanpur, Uttar Pradesh evaluate and rank 197 pre-verified government COMP and UPS schools (Dadraul, Kanth, Tilhar) plus web-searched unlisted schools by real road distance and main road route from Charkhambha, outputting a phone-friendly numbered list (no wide tables) with Google Maps route links and a live map link. Use whenever the user uploads a photo of a school list or whiteboard, shares UDISE codes, or asks about Shahjahanpur school transfers, distances, routes, or map links.
 ---
 
 # Mom's Shahjahanpur School Transfer Helper
@@ -46,7 +46,7 @@ If a photo, message, or counseling sheet contains ANY school that is **NOT** in 
    - Verified village or school `Lat,Lon` (must lie inside Shahjahanpur district: Lat `27.30–28.45`, Lon `79.25–80.45`)
    - Approximate road distance (`km`), drive time (`min`), and main highway/road route from Charkhambha (`27.8586, 79.9101`)
    - Students / Teachers (PTR) if published on `stackschools.com` / `schools.org.in`
-3. **Label clearly as web-found / approximate:** Mark its `Block` cell as `<BLOCK> 🌐` in the table and add `Approx` next to its road distance/time.
+3. **Label clearly as web-found / approximate:** Mark it with `🌐` next to the school name and block (`<BLOCK> 🌐`), add `· Approx` next to its road distance/time, and include a short warning line.
 4. **Pass it directly to our LIVE website via `&add=`** so Mom sees it right inside the same list, map, route hero card, export, and print view!
    - **Exact `&add=` format** (10 tilde `~`-separated fields; leave unknown fields empty while keeping the `~` separators):
      `&add=NAME~UDISE~BLOCK~CAT~VILLAGE~KM~MIN~ROUTE~LOAD~LAT,LNG`
@@ -88,27 +88,28 @@ If a photo, message, or counseling sheet contains ANY school that is **NOT** in 
 - Max PTR (teacher load): `?maxptr=30`
 - Always include `&sort=road` so nearest schools appear first.
 
-## Response Template (8-Column Table Matching Our Website!)
+## Response Template (Phone-Friendly Numbered List — NO Markdown Tables!)
 
-Whenever the user uploads a photo of a school list or asks to compare multiple schools, reply in this **exact clean structure**:
+Whenever the user uploads a photo of a school list or asks to compare multiple schools, reply in this **exact clean structure** (**NEVER use Markdown tables** — they force awkward sideways scrolling on phones):
 
 1. **Top Pick (Sabse Best / Nearest):** 1–2 warm, simple lines naming the easiest option from Charkhambha (mention km, travel time, and main road).
-2. **Ranked Comparison Table (Nearest Road First):** Use this **exact 8-column Markdown table** matching the website's Export List view:
+2. **All Schools (Nearest Road First — Numbered List, NO Tables):** Format **each** school cleanly in 3 compact vertical lines (plus an optional 4th italic warning line only when needed):
 
-| # | Block | School Name | Cat | UDISE | Road km / Time | Main Road Route | Load (PTR) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | TILHAR | **#65 UPS MOHANPUR** · Rudarpur | UPS | 09220812603 | **20.1 km** · ~46 min | [🧭 Via Kanth / Bareilly More Rd (SH-29) (2.2 km) → Bareilly Highway (NH-30) (13.5 km) → 3.6 km village road ↗](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=27.96095,79.79986&travelmode=driving) | 139/2 (69.5) |
+1. **#27 COMP SHAVEGPUR** — **4.2 km (~17 min)**
+   `DADRAUL` · COMP · Shabegpur · UDISE `09220115102` · Load: 330/15 (PTR 22.0)
+   [🧭 Via Kanth / Bareilly More Rd (SH-29) (0.6 km) → 2.8 km village road ↗](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=27.87383,79.87977&travelmode=driving)
 
-   - **Column formatting rules:**
-     - `#`: Rank `1, 2, 3…` sorted nearest road first.
-     - `Block`: `DADRAUL`, `KANTH`, `TILHAR` (for web-found unlisted schools: `<BLOCK> 🌐`).
-     - `School Name`: `**<Sl> <SCHOOL_NAME>** · <Village>` (for pre-verified use `#<Sl>`; for web-found omit `#`).
-     - `Cat`: `COMP`, `UPS`, `PS`, etc.
-     - `UDISE`: 11-digit code (or `—` if not found).
-     - `Road km / Time`: `**<RoadKm> km** · ~<Min> min` (for web-found add `Approx`, or `Check Maps` if distance unknown).
-     - `Main Road Route`: **Single-line clickable Google Maps Directions link** from Charkhambha using `destination=<Lat>,<Lon>` from the table (or `+`-encoded `SCHOOL+VILLAGE+Shahjahanpur+UP` if no coordinates exist). Keep link on ONE unbroken line!
-     - `Load (PTR)`: `<Stu>/<Tch> (<PTR>)` (or `—` if unknown).
-   - **ALWAYS list ALL schools** from the photo/sheet (or matching request) in the table — **NEVER truncate or limit to Top 15** (keep each cell concise so all rows fit cleanly; only the live site URL uses the short `?block=...` link for whole-block sheets so Chrome never breaks it).
+2. **UPS BAHADURGANJ** 🌐 — **12.4 km (~28 min) · Approx**
+   `BHAWAL KHERA 🌐` · UPS · Bahadurganj · UDISE `09220501201` · Load: 145/4 (PTR 36.3)
+   [🧭 Via NH-30 Bareilly Rd (Approx) ↗](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=27.8912,79.9345&travelmode=driving)
+   *⚠️ Found via web search — verify exact pin & distance on Google Maps*
+
+   - **List item formatting rules:**
+     - **Line 1:** `<rank>. **#<Sl> <SCHOOL_NAME>** — **<RoadKm> km (~<Min> min)**` (for web-found unlisted schools: add `🌐` after the name, omit `#<Sl>`, and add `· Approx`; use `Check Maps` if distance unknown).
+     - **Line 2:** `` `<BLOCK>` · <Cat> · <Village> · UDISE `<UDISE>` · Load: <Stu>/<Tch> (PTR <PTR>) `` (for web-found use `` `<BLOCK> 🌐` ``; use `—` if UDISE or Load is unknown).
+     - **Line 3:** **Single-line unbroken clickable Google Maps Directions link** from Charkhambha using `destination=<Lat>,<Lon>` from the data (or `+`-encoded `SCHOOL+VILLAGE+Shahjahanpur+UP` if no coordinates exist).
+     - **Optional Line 4:** Only when `🌐` web-found, `Pin=approx`, or `Note` is non-empty: `*⚠️ <short warning>*`.
+   - **ALWAYS list ALL schools** from the photo/sheet (or matching request) in the numbered list — **NEVER truncate or limit to Top 15** (only the live site URL uses the short `?block=...` link for whole-block sheets so Chrome never breaks it).
 3. **Open on Live Map & Route:** ONE clean single-line clickable Markdown link combining `?udise=...` (or `?block=...`) and any `&add=...` web-found schools + `&sort=road`, followed by 1 short line ("Tap this link to open these exact schools on the map with routes from Charkhambha").
 4. **Warnings & Safety Notes:** Concise bullets covering:
    - Wall / Girls Toilet / Drinking Water highlights for the top picks.

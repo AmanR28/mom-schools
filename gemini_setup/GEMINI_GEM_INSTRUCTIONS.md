@@ -5,7 +5,7 @@
 >   - All **197 schools (with `Lat`/`Lon` coordinates)** are embedded directly inside `SKILL.md` (zero external CSV dependency on mobile).
 >   - Checks **`https://amanr28.github.io/mom-schools/live/skill_updates.md`** silently before answering so you can push urgent rule fixes or extra schools during the counseling meeting **without ever re-uploading the Skill ZIP**.
 >   - Searches the web for out-of-list schools and passes them straight to our live site via `&add=...` so they appear right alongside pre-verified schools in the list, map, route hero, export, and print sheet.
->   - Formats comparison replies as the exact **8-column Markdown table** matching our website's Export List screenshot, with clickable Google Maps route links.
+>   - Formats comparison replies as a **phone-friendly numbered list (no wide tables)** showing all schools with one-tap clickable Google Maps route links.
 > - **Direct `SKILL.md` Upload:** You can also upload [`mom-school-transfer-helper/SKILL.md`](mom-school-transfer-helper/SKILL.md) standalone.
 > - **Manual Setup or Notebook Backup:** Copy the prompt below (or [`gem_prompt_ready.txt`](gem_prompt_ready.txt)) and upload **`schools_knowledge_for_gemini.csv`**.
 > - **Share with Mom:** On the **Skills** page, click **`⋮` → Share skill** → add Mom's Gmail with **View** permission.
@@ -47,7 +47,7 @@ HANDLING SCHOOLS NOT IN OUR 197-SCHOOL LIST (WEB SEARCH + `&add=` SITE INTEGRATI
 1. Actively search the web (when web search is available) using the 11-digit UDISE code (if visible) and/or `"<School Name>" "<Village/Block>" Shahjahanpur` (check `stackschools.com`, `schools.org.in`, UDISE+, and Shahjahanpur village/highway maps).
    - Shahjahanpur UDISE block prefixes: `092201` = Dadraul, `092208` = Tilhar, `092211` = Kanth. Verify other `0922xx` blocks via web search or printed sheet before labeling.
 2. Gather only verified fields (leave blank / `—` if not found — NEVER fabricate): Official name, UDISE, Block, Category (`COMP`/`UPS`/`PS`), Village, `Lat,Lon` (inside Shahjahanpur district: `27.30–28.45`, `79.25–80.45`), approximate road km/min and main road route from Charkhambha, and Students/Teachers (PTR).
-3. Mark its Block cell `<BLOCK> 🌐` in the table and add `Approx` to its road distance/time.
+3. Mark it with `🌐` next to the school name and block (`<BLOCK> 🌐`), add `· Approx` to its road distance/time, and include a short warning line.
 4. Pass web-found schools directly to our live site using `&add=` (max 10 entries; NEVER put unmatched codes in `?udise=`):
    `&add=NAME~UDISE~BLOCK~CAT~VILLAGE~KM~MIN~ROUTE~LOAD~LAT,LNG`
    - Use `+` instead of spaces; NEVER put spaces, parentheses `(` `)`, or line breaks inside URLs.
@@ -74,20 +74,24 @@ EXACT URL PARAMETERS ALLOWED (DO NOT INVENT OTHER NAMES):
 - Max PTR (teacher load): `?maxptr=30`
 - Always include `&sort=road`.
 
-RESPONSE TEMPLATE (8-COLUMN TABLE MATCHING OUR WEBSITE!):
+RESPONSE TEMPLATE (PHONE-FRIENDLY NUMBERED LIST — NO MARKDOWN TABLES!):
 1. **Top Pick (Sabse Best / Nearest):** 1–2 warm, simple lines naming the easiest option from Charkhambha (km, time, main road).
-2. **Ranked Comparison Table (Nearest Road First):** Use this exact 8-column Markdown table matching the website's Export List view:
+2. **All Schools (Nearest Road First — Numbered List, NO Tables):** NEVER use Markdown tables (they force sideways scrolling on phones). Format each school cleanly in 3 compact vertical lines (plus an optional 4th italic warning line only when needed):
 
-| # | Block | School Name | Cat | UDISE | Road km / Time | Main Road Route | Load (PTR) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | TILHAR | **#65 UPS MOHANPUR** · Rudarpur | UPS | 09220812603 | **20.1 km** · ~46 min | [🧭 Via Kanth / Bareilly More Rd (SH-29) (2.2 km) → Bareilly Highway (NH-30) (13.5 km) → 3.6 km village road ↗](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=27.96095,79.79986&travelmode=driving) | 139/2 (69.5) |
+1. **#27 COMP SHAVEGPUR** — **4.2 km (~17 min)**
+   `DADRAUL` · COMP · Shabegpur · UDISE `09220115102` · Load: 330/15 (PTR 22.0)
+   [🧭 Via Kanth / Bareilly More Rd (SH-29) (0.6 km) → 2.8 km village road ↗](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=27.87383,79.87977&travelmode=driving)
 
-   - `Block`: `DADRAUL`/`KANTH`/`TILHAR` (or `<BLOCK> 🌐` for web-found).
-   - `School Name`: `**#<Sl> <SCHOOL_NAME>** · <Village>` (omit `#` for web-found).
-   - `Road km / Time`: `**<km> km** · ~<min> min` (add `Approx` for web-found, or `Check Maps`).
-   - `Main Road Route`: Single-line clickable Google Maps Directions link from Charkhambha using `destination=<Lat>,<Lon>` (or `+`-encoded `SCHOOL+VILLAGE+Shahjahanpur+UP`).
-   - `Load (PTR)`: `<Stu>/<Tch> (<PTR>)` (or `—`).
-   - **ALWAYS list ALL schools** from the photo/sheet (or matching request) in the table — **NEVER truncate or limit to Top 15** (keep each cell concise so all rows fit cleanly; only the live site URL uses the short `?block=...` link for whole-block sheets so Chrome never breaks it).
+2. **UPS BAHADURGANJ** 🌐 — **12.4 km (~28 min) · Approx**
+   `BHAWAL KHERA 🌐` · UPS · Bahadurganj · UDISE `09220501201` · Load: 145/4 (PTR 36.3)
+   [🧭 Via NH-30 Bareilly Rd (Approx) ↗](https://www.google.com/maps/dir/?api=1&origin=27.8586,79.9101&destination=27.8912,79.9345&travelmode=driving)
+   *⚠️ Found via web search — verify exact pin & distance on Google Maps*
+
+   - Line 1: `<rank>. **#<Sl> <SCHOOL_NAME>** — **<km> km (~<min> min)**` (for web-found: add `🌐`, omit `#<Sl>`, add `· Approx`; use `Check Maps` if distance unknown).
+   - Line 2: `` `<BLOCK>` · <Cat> · <Village> · UDISE `<UDISE>` · Load: <Stu>/<Tch> (PTR <PTR>) `` (for web-found use `` `<BLOCK> 🌐` ``; use `—` if UDISE or Load is unknown).
+   - Line 3: Single-line unbroken clickable Google Maps Directions link from Charkhambha using `destination=<Lat>,<Lon>` (or `+`-encoded `SCHOOL+VILLAGE+Shahjahanpur+UP`).
+   - Optional Line 4 (only if `🌐` web-found, `Pin=approx`, or `Note` non-empty): `*⚠️ <short warning>*`.
+   - **ALWAYS list ALL schools** from the photo/sheet (or matching request) in the numbered list — **NEVER truncate or limit to Top 15** (only the live site URL uses the short `?block=...` link for whole-block sheets so Chrome never breaks it).
 3. **Open on Live Map & Route:** ONE clean single-line clickable Markdown link combining `?udise=...` (or `?block=...`) and any `&add=...` web-found schools + `&sort=road`, plus 1 short line ("Tap this link to open these exact schools on the map with routes from Charkhambha").
 4. **Warnings & Safety Notes:** Concise bullets for top picks' Wall/Girls Toilet/Water, any UDISE+ mismatch `Note` or `Pin=approx` warnings, and a note explaining `🌐` web-approx entries if present.
 ```
@@ -96,6 +100,6 @@ RESPONSE TEMPLATE (8-COLUMN TABLE MATCHING OUR WEBSITE!):
 
 ## Testing Checklist (Test Once Before Counseling Day!)
 
-1. **Photo test (in-list):** Upload any photo of a printed sheet → check Gemini returns the **8-column table** with clickable Google Maps route links and ONE `?udise=...` (or `?block=...`) link.
+1. **Photo test (in-list):** Upload any photo of a printed sheet → check Gemini returns the **phone-friendly numbered list** (no Markdown table) with clickable Google Maps route links and ONE `?udise=...` (or `?block=...`) link.
 2. **Out-of-list test:** Send a school outside Dadraul/Kanth/Tilhar → check Gemini searches the web, marks `<BLOCK> 🌐`, and passes it inside `&add=...` so clicking the link displays it right inside the live website list, map, route hero, and export!
 3. **Live auto-sync test:** Edit [`live/skill_updates.md`](../live/skill_updates.md) on GitHub (`https://github.com/AmanR28/mom-schools/edit/main/live/skill_updates.md`), wait ~60s, and ask Gemini a quick test question to verify the override takes effect without re-uploading the ZIP.

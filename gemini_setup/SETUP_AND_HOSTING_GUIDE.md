@@ -36,7 +36,7 @@ Because `index.html` is a **100% self-contained single file** (all 197 schools +
    - *Built-in capabilities:*
      - **Live Auto-Sync (Zero Re-Uploads During Meeting):** Silently checks `https://amanr28.github.io/mom-schools/live/skill_updates.md` before answering. To push an urgent fix or extra school during counseling from your phone, just edit **`https://github.com/AmanR28/mom-schools/edit/main/live/skill_updates.md`** and commit — live in ~30–60 seconds!
      - **Web-Searched Out-of-List Schools (`&add=`):** Gemini actively searches the web for unlisted schools and passes them straight to the live website via `&add=NAME~UDISE~BLOCK~CAT~VILLAGE~KM~MIN~ROUTE~LOAD~LAT,LNG` so they appear right in the same list, map (with live OSRM road line when reachable), route hero card, export, and print sheet.
-     - **8-Column Website-Matching Table:** Photo comparisons output the exact 8-column Markdown table (`# | Block | School Name | Cat | UDISE | Road km / Time | Main Road Route | Load (PTR)`) with single-line clickable Google Maps route links.
+     - **Phone-Friendly Numbered List (No Wide Tables):** Photo comparisons output a vertical show-all numbered list (3 compact lines per school, zero sideways scrolling on phones) with one-tap clickable Google Maps route links.
      - **Safe Links:** Capped at 15 `?udise=` codes and 10 `&add=` entries; whole-block photos use short `?block=KANTH&sort=road` links.
 3. **Manual Paste Fallback (if Upload isn't shown):**
    - Click **Create skill** (manual setup).
